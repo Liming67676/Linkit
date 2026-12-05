@@ -59,7 +59,10 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
 
     @Override
     public User getUserByName(String username) {
-        return lambdaQuery().like(User::getUsername, username)
+        if (StrUtil.isBlank(username)) {
+            throw new ServiceException("用户名不能为空");
+        }
+        return lambdaQuery().eq(User::getUsername, username)
                 .one();
     }
 

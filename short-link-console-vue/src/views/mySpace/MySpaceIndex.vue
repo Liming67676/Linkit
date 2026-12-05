@@ -135,7 +135,7 @@
                   </el-tooltip>
                   <div class="link-time">
                     <span>{{ scope.row.createTime }}</span>
-                    <el-tooltip :show-after="500" v-if="scope?.row?.validDate" :content="'到期时间：' + scope?.row?.validDate">
+                    <el-tooltip :show-after="500" v-if="scope?.row?.validDateType === 1 && scope?.row?.validDate" :content="'到期时间：' + scope?.row?.validDate">
                       <img v-if="isExpire(scope?.row?.validDate)" width="16" src="@/assets/png/沙漏倒计时.png" class="expire-icon" alt="" />
                       <span v-else class="expired-tag">已失效</span>
                     </el-tooltip>

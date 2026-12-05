@@ -2,6 +2,7 @@ package org.hang.shortlink.admin.controller;
 
 
 import cn.hutool.core.bean.BeanUtil;
+import cn.hutool.core.util.StrUtil;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
@@ -14,6 +15,7 @@ import org.hang.shortlink.admin.pojo.dto.resp.UserInfoRespDto;
 import org.hang.shortlink.admin.pojo.dto.resp.UserLoginRespDto;
 import org.hang.shortlink.admin.pojo.po.User;
 import org.hang.shortlink.admin.service.UserService;
+import org.hang.shortlink.common.exception.ServiceException;
 import org.hang.shortlink.common.pojo.Result;
 import org.hang.shortlink.common.utils.UserContext;
 import org.springframework.validation.annotation.Validated;
@@ -41,6 +43,7 @@ public class UserController {
     @GetMapping("/api/short-link/admin/v1/user/{username}")
     @Operation(summary = "查询用户信息（脱敏信息）", description = "根据用户名查询用户基本信息")
     public Result<UserInfoRespDto> getUserInfo(@PathVariable("username") String username){
+        ensureSelf(username);
         User user = userService.getUserByName(username);
         return Result.success(BeanUtil.toBean(user,UserInfoRespDto.class));
     }
@@ -51,6 +54,7 @@ public class UserController {
     @GetMapping("/api/short-link/admin/v1/actual/user/{username}")
     @Operation(summary = "查询用户实名信息", description = "根据用户名查询用户实名认证信息")
     public Result<UserActualRespDto> getActualUserInfo(@PathVariable("username") String username){
+        ensureSelf(username);
         User user = userService.getUserByName(username);
         return Result.success(BeanUtil.toBean(user,UserActualRespDto.class));
     }
@@ -121,5 +125,12 @@ public class UserController {
     private String getToken(HttpServletRequest request) {
         String token = request.getHeader("Token");
         return token == null ? request.getHeader("token") : token;
+    }
+
+    private void ensureSelf(String username) {
+        String currentUsername = UserContext.getUserInfo();
+        if (StrUtil.isBlank(currentUsername) || !currentUsername.equals(username)) {
+            throw new ServiceException("无权查看其他用户信息");
+        }
     }
 }

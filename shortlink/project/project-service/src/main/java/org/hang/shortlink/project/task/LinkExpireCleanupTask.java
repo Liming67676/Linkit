@@ -69,15 +69,16 @@ public class LinkExpireCleanupTask {
             // 2：遍历每个gid，单独处理对应分表（精准路由，无广播）
             for (String gid : gidList) {
                 try {
-                    int pageNo = 1;
                     while (true) {
                         // 精准查询当前gid分表的过期数据
-                        Page<Link> page = new Page<>(pageNo, BATCH_SIZE);
+                        // 每批处理完记录会被移出查询条件，因此始终查第一页，不能递增页码
+                        Page<Link> page = new Page<>(1, BATCH_SIZE);
                         LambdaQueryWrapper<Link> queryWrapper = new LambdaQueryWrapper<>();
                         queryWrapper
                                 .eq(Link::getGid, gid) // 核心：指定分片键gid
                                 .eq(Link::getEnableStatus, 0)
                                 .eq(Link::getDelFlag, 0)
+                                .eq(Link::getValidDateType, 1)
                                 .lt(Link::getValidDate, now)
                                 .orderByAsc(Link::getId);
 
@@ -91,12 +92,15 @@ public class LinkExpireCleanupTask {
                                 .eq(Link::getGid, gid) // 指定分片键gid
                                 .in(Link::getId, expiredLinks.stream().map(Link::getId).toList())
                                 .set(Link::getEnableStatus, 1)
-                                .set(Link::getDelFlag, 1);
+                                .setSql("del_flag = id");
 
-                        linkMapper.update(null, updateWrapper);
+                        int updated = linkMapper.update(null, updateWrapper);
+                        if (updated == 0) {
+                            log.warn("[过期清理] gid:{} 本批过期链接更新 0 行，停止以避免重复扫描", gid);
+                            break;
+                        }
                         totalClean += expiredLinks.size();
                         redisTemplate.delete(String.format(RedisConstant.GROUP_SHORT_LINK_COUNT_KEY, gid));
-                        pageNo++;
                     }
                 } catch (Exception e) {
                     log.error("[过期清理] 处理gid:{} 失败", gid, e);

@@ -35,7 +35,6 @@ import org.hang.shortlink.project.mq.dto.FaviconMessage;
 import org.hang.shortlink.project.mq.dto.UrlSecurityMessage;
 import org.hang.shortlink.project.mq.dto.StatsMessage;
 import org.hang.shortlink.project.mq.producer.RabbitMQProducer;
-import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.redisson.api.RBloomFilter;
 import org.redisson.api.RLock;
@@ -164,6 +163,8 @@ public class LinkServiceImpl extends ServiceImpl<LinkMapper, Link> implements IL
 
             // 生成短链接
             String shorUri = shortUrlGeneratorUtils.generateShortCode(domain, dto.getOriginUrl());
+            Integer validDateType = LinkValidityUtils.normalizeType(dto.getValidDateType());
+            LocalDateTime validDate = LinkValidityUtils.resolveValidDate(validDateType, dto.getValidDate());
             Link link = Link.builder().domain(domain)
                     .shortUri(shorUri)
                     .fullShortUrl(domain + "/" + shorUri)
@@ -172,16 +173,11 @@ public class LinkServiceImpl extends ServiceImpl<LinkMapper, Link> implements IL
                     .clickNum(0)
                     .enableStatus(0) // 默认启用
                     .createdType(dto.getCreatedType() != null ? dto.getCreatedType() : 1) // 创建类型
-                    .validDateType(dto.getValidDateType() != null ? dto.getValidDateType() : 0) //有效期类型
+                    .validDateType(validDateType) //有效期类型
+                    .validDate(validDate)
                     .describe(dto.getDescribe())
                     .favicon(null)
                     .build();
-            // 有效时间
-            if (dto.getValidDateType() != null && dto.getValidDateType().equals(1)) {
-                link.setValidDate(dto.getValidDate());
-            } else {
-                link.setValidDate(LocalDateTime.now().plusDays(30));// 默认30天有效期
-            }
             long saveStartTime = System.currentTimeMillis();
             boolean saved = save(link);
             saveCost = elapsedMillis(saveStartTime);
@@ -219,6 +215,8 @@ public class LinkServiceImpl extends ServiceImpl<LinkMapper, Link> implements IL
         if (CollUtil.isEmpty(originUrls) || CollUtil.isEmpty(describes) || originUrls.size() != describes.size()) {
             throw new ServiceException("批量创建参数异常");
         }
+        Integer validDateType = LinkValidityUtils.normalizeType(requestParam.getValidDateType());
+        LocalDateTime validDate = LinkValidityUtils.resolveValidDate(validDateType, requestParam.getValidDate());
 
         // 2. 构建批量参数对象
         List<LinkCreateRequestDto> requestDtoList = new ArrayList<>();
@@ -240,8 +238,8 @@ public class LinkServiceImpl extends ServiceImpl<LinkMapper, Link> implements IL
             LinkCreateRequestDto dto = new LinkCreateRequestDto(
                     requestParam.getDomain(),
                     requestParam.getCreatedType(),
-                    requestParam.getValidDateType(),
-                    requestParam.getValidDate(),
+                    validDateType,
+                    validDate,
                     describe,
                     originUrl,
                     gid
@@ -337,13 +335,18 @@ public class LinkServiceImpl extends ServiceImpl<LinkMapper, Link> implements IL
             if (oldLink == null) {
                 throw new ServiceException("短链接不存在");
             }
+            Integer effectiveValidDateType = LinkValidityUtils.normalizeType(
+                    dto.getValidDateType() != null ? dto.getValidDateType() : oldLink.getValidDateType());
+            LocalDateTime effectiveValidDate = LinkValidityUtils.resolveValidDate(
+                    effectiveValidDateType,
+                    dto.getValidDate() != null ? dto.getValidDate() : oldLink.getValidDate());
             boolean updated = lambdaUpdate().eq(Link::getGid, dto.getOriginGid())
                     .eq(Link::getFullShortUrl, dto.getFullShortUrl())
                     .set(StrUtil.isNotEmpty(dto.getOriginUrl()), Link::getOriginUrl, dto.getOriginUrl())
                     .set(StrUtil.isNotEmpty(dto.getDescribe()), Link::getDescribe, dto.getDescribe())
                     .set(dto.getCreatedType() != null, Link::getCreatedType, dto.getCreatedType())
-                    .set(dto.getValidDateType() != null, Link::getValidDateType, dto.getValidDateType())
-                    .set(dto.getValidDate() != null, Link::getValidDate, dto.getValidDate())
+                    .set(Link::getValidDateType, effectiveValidDateType)
+                    .set(Link::getValidDate, effectiveValidDate)
                     .set(Link::getUpdateTime, LocalDateTime.now())
                     .update();
             if(!updated){
@@ -385,8 +388,13 @@ public class LinkServiceImpl extends ServiceImpl<LinkMapper, Link> implements IL
         link.setOriginUrl(dto.getOriginUrl());
         link.setDescribe(dto.getDescribe());
         link.setCreatedType(dto.getCreatedType() != null ? dto.getCreatedType() : link.getCreatedType());
-        link.setValidDateType(dto.getValidDateType() != null ? dto.getValidDateType() : link.getValidDateType());
-        link.setValidDate(dto.getValidDate() != null ? dto.getValidDate() : link.getValidDate());
+        Integer effectiveValidDateType = LinkValidityUtils.normalizeType(
+                dto.getValidDateType() != null ? dto.getValidDateType() : link.getValidDateType());
+        LocalDateTime effectiveValidDate = LinkValidityUtils.resolveValidDate(
+                effectiveValidDateType,
+                dto.getValidDate() != null ? dto.getValidDate() : link.getValidDate());
+        link.setValidDateType(effectiveValidDateType);
+        link.setValidDate(effectiveValidDate);
         link.setUpdateTime(LocalDateTime.now());
 
         // 4. 删除旧数据：ID 必须传 link.getId()，不是 gid！
@@ -751,7 +759,10 @@ public class LinkServiceImpl extends ServiceImpl<LinkMapper, Link> implements IL
                     .eq(Link::getGid, linkGoto.getGid())
                     .eq(Link::getFullShortUrl, fullShortUrl)
                     .eq(Link::getEnableStatus, 0)
-                    .ge(Link::getValidDate, LocalDateTime.now()));
+                    .and(wrapper -> wrapper
+                            .eq(Link::getValidDateType, LinkValidityUtils.PERMANENT)
+                            .or()
+                            .ge(Link::getValidDate, LocalDateTime.now())));
 
             if (link == null) {
                 redisTemplate.opsForValue().set(redisKey, "null", SHORT_LINK_GOTO_CACHE_TTL_SECONDS, TimeUnit.SECONDS);
@@ -880,15 +891,11 @@ public class LinkServiceImpl extends ServiceImpl<LinkMapper, Link> implements IL
             throw new ServiceException("目标网站不可访问，请检查链接是否正确");
         }
         try {
-            Document document = Jsoup.connect(targetUrl)
-                    .timeout(TITLE_FETCH_TIMEOUT_MS)
-                    .maxBodySize(TITLE_MAX_BODY_SIZE)
-                    .userAgent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36")
-                    .referrer("https://www.google.com")
-                    .ignoreHttpErrors(true)
-                    .ignoreContentType(true)
-                    .followRedirects(true)
-                    .get();
+            Document document = SafeHttpClient.fetchDocument(
+                    targetUrl,
+                    TITLE_FETCH_TIMEOUT_MS,
+                    TITLE_MAX_BODY_SIZE,
+                    "https://www.google.com");
             String title = StrUtil.trimToEmpty(document.title());
             redisTemplate.opsForValue().set(
                     titleCacheKey,
@@ -909,17 +916,10 @@ public class LinkServiceImpl extends ServiceImpl<LinkMapper, Link> implements IL
             throw new ServiceException("链接不能为空");
         }
         try {
-            URL targetUrl = new URL(url);
-            String protocol = targetUrl.getProtocol();
-            if ((!"http".equalsIgnoreCase(protocol) && !"https".equalsIgnoreCase(protocol))
-                    || !StringUtils.hasText(targetUrl.getHost())) {
-                throw new ServiceException("链接格式不合法，请输入正确的 http:// 或 https:// 链接");
-            }
-            return targetUrl.toString();
+            return SsrfGuard.validateHttpUrl(url).toString();
+        } catch (ServiceException e) {
+            throw e;
         } catch (Exception e) {
-            if (e instanceof ServiceException serviceException) {
-                throw serviceException;
-            }
             log.warn("URL格式不合法, url={}", url);
             throw new ServiceException("链接格式不合法，请输入正确的 http:// 或 https:// 链接");
         }
@@ -928,12 +928,11 @@ public class LinkServiceImpl extends ServiceImpl<LinkMapper, Link> implements IL
     private TitleProbeResult probeTitleUrl(String url) {
         HttpURLConnection connection = null;
         try {
-            connection = (HttpURLConnection) new URL(url).openConnection();
-            connection.setRequestMethod("HEAD");
-            connection.setConnectTimeout(TITLE_PROBE_TIMEOUT_MS);
-            connection.setReadTimeout(TITLE_PROBE_TIMEOUT_MS);
-            connection.setInstanceFollowRedirects(true);
-            connection.setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36");
+            connection = SafeHttpClient.openConnection(
+                    url,
+                    "HEAD",
+                    TITLE_PROBE_TIMEOUT_MS,
+                    TITLE_PROBE_TIMEOUT_MS);
             int status = connection.getResponseCode();
             if ((status >= HttpURLConnection.HTTP_OK && status < HttpURLConnection.HTTP_BAD_REQUEST)
                     || status == HttpURLConnection.HTTP_FORBIDDEN
@@ -973,6 +972,7 @@ public class LinkServiceImpl extends ServiceImpl<LinkMapper, Link> implements IL
         String cacheKey = null;
         try {
             String siteUrl = getSiteRootUrl(url);
+            SsrfGuard.validateHttpUrl(siteUrl);
             cacheKey = FAVICON_CACHE_PREFIX + SecureUtil.md5(siteUrl);
             String cachedFavicon = redisTemplate.opsForValue().get(cacheKey);
             if (StringUtils.hasText(cachedFavicon)) {
@@ -1011,13 +1011,11 @@ public class LinkServiceImpl extends ServiceImpl<LinkMapper, Link> implements IL
 
     private void collectFaviconCandidatesFromHtml(String url, List<String> faviconCandidates) {
         try {
-            Document document = Jsoup.connect(url)
-                    .userAgent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36")
-                    .timeout(FAVICON_FETCH_TIMEOUT_MS)
-                    .maxBodySize(FAVICON_MAX_BODY_SIZE)
-                    .ignoreHttpErrors(true)
-                    .followRedirects(true)
-                    .get();
+            Document document = SafeHttpClient.fetchDocument(
+                    url,
+                    FAVICON_FETCH_TIMEOUT_MS,
+                    FAVICON_MAX_BODY_SIZE,
+                    null);
             document.select("link[rel~=(?i)(shortcut\\s+icon|icon|apple-touch-icon|mask-icon)]")
                     .forEach(element -> {
                         String faviconUrl = element.attr("abs:href");
@@ -1040,12 +1038,11 @@ public class LinkServiceImpl extends ServiceImpl<LinkMapper, Link> implements IL
         }
         HttpURLConnection connection = null;
         try {
-            connection = (HttpURLConnection) new URL(faviconUrl).openConnection();
-            connection.setRequestMethod("GET");
-            connection.setConnectTimeout(FAVICON_CHECK_TIMEOUT_MS);
-            connection.setReadTimeout(FAVICON_CHECK_TIMEOUT_MS);
-            connection.setInstanceFollowRedirects(true);
-            connection.setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36");
+            connection = SafeHttpClient.openConnection(
+                    faviconUrl,
+                    "GET",
+                    FAVICON_CHECK_TIMEOUT_MS,
+                    FAVICON_CHECK_TIMEOUT_MS);
             int status = connection.getResponseCode();
             String contentType = connection.getContentType();
             return status >= HttpURLConnection.HTTP_OK
@@ -1114,11 +1111,10 @@ public class LinkServiceImpl extends ServiceImpl<LinkMapper, Link> implements IL
                         .build();
 
                 // 设置有效期
-                if (Objects.equals(dto.getValidDateType(), 1) && dto.getValidDate() != null) {
-                    link.setValidDate(dto.getValidDate());
-                } else {
-                    link.setValidDate(now.plusDays(30));
-                }
+                link.setValidDate(LinkValidityUtils.resolveValidDate(
+                        dto.getValidDateType(),
+                        dto.getValidDate(),
+                        now));
 
                 linkList.add(link);
             } catch (Exception e) {

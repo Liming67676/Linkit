@@ -240,4 +240,39 @@ public class GroupServiceImpl extends ServiceImpl<GroupMapper, Group> implements
             throw new ServiceException("添加默认分组失败");
         }
     }
+
+    @Override
+    public void checkGroupBelongsToCurrentUser(String gid) {
+        if (StrUtil.isBlank(gid)) {
+            throw new ServiceException("分组标识不能为空");
+        }
+        String username = currentUsername();
+        Long count = lambdaQuery()
+                .eq(Group::getGid, gid)
+                .eq(Group::getUsername, username)
+                .count();
+        if (count == null || count == 0L) {
+            throw new ServiceException("分组不存在或无权访问");
+        }
+    }
+
+    @Override
+    public List<String> queryCurrentUserGroupGids() {
+        String username = currentUsername();
+        return lambdaQuery()
+                .select(Group::getGid)
+                .eq(Group::getUsername, username)
+                .list()
+                .stream()
+                .map(Group::getGid)
+                .toList();
+    }
+
+    private String currentUsername() {
+        String username = UserContext.getUserInfo();
+        if (StrUtil.isBlank(username)) {
+            throw new ServiceException("请登录后重试");
+        }
+        return username;
+    }
 }

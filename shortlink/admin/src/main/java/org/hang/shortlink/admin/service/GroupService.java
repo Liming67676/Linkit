@@ -45,4 +45,14 @@ public interface GroupService extends IService<Group> {
      * 添加默认分组
      */
     void addDefaultGroup(String username);
+
+    /**
+     * 校验分组属于当前登录用户
+     */
+    void checkGroupBelongsToCurrentUser(String gid);
+
+    /**
+     * 查询当前登录用户的全部 gid
+     */
+    List<String> queryCurrentUserGroupGids();
 }

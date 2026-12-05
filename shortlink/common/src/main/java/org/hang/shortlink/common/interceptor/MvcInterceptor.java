@@ -7,7 +7,6 @@ import org.hang.shortlink.common.utils.UserContext;
 import org.springframework.util.StringUtils;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerInterceptor;
-import org.springframework.web.servlet.ModelAndView;
 
 @Slf4j
 public class MvcInterceptor implements HandlerInterceptor {
@@ -16,6 +15,8 @@ public class MvcInterceptor implements HandlerInterceptor {
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
+        // Tomcat 线程会复用，先清理上一次请求可能遗留的用户上下文
+        UserContext.clean();
         String userInfo = request.getHeader("user_info");
         if (StringUtils.hasText(userInfo)) {
             UserContext.setUserInfo(userInfo);
@@ -25,12 +26,9 @@ public class MvcInterceptor implements HandlerInterceptor {
     }
 
     @Override
-    public void postHandle(HttpServletRequest request, HttpServletResponse response, Object handler, ModelAndView modelAndView) {
-        UserContext.clean();
-    }
-
-    @Override
     public void afterCompletion(HttpServletRequest request, HttpServletResponse response, Object handler, Exception ex) {
+        // 控制器抛异常时 postHandle 不会执行，必须在这里兜底清理
+        UserContext.clean();
         Object startTime = request.getAttribute(REQUEST_START_TIME);
         long costMs = startTime instanceof Long ? System.currentTimeMillis() - (Long) startTime : -1L;
         String userInfo = request.getHeader("user_info");

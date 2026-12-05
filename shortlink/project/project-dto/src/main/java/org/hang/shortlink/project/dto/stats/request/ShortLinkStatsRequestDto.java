@@ -18,10 +18,11 @@ public class ShortLinkStatsRequestDto implements Serializable {
     @Schema(description = "完整短链接")
     private String fullShortUrl;
 
-//    /**
-//     * 分组标识
-//     */
-//    private String gid;
+    /**
+     * 分组标识
+     */
+    @Schema(description = "分组标识")
+    private String gid;
 
     /**
      * 开始日期

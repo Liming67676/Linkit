@@ -1,5 +1,7 @@
 package org.hang.shortlink.project.service.impl;
 
+import cn.hutool.core.util.StrUtil;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.hang.shortlink.common.exception.ServiceException;
@@ -10,6 +12,7 @@ import org.hang.shortlink.project.dto.stats.request.ShortLinkStatsAccessRecordRe
 import org.hang.shortlink.project.dto.stats.request.ShortLinkStatsRequestDto;
 import org.hang.shortlink.project.dto.stats.response.*;
 import org.hang.shortlink.project.mapper.*;
+import org.hang.shortlink.project.pojo.po.Link;
 import org.hang.shortlink.project.service.*;
 import org.springframework.stereotype.Service;
 
@@ -42,6 +45,7 @@ public class ShortLinkStatsServiceImpl implements IShortLinkStatsService {
         if(statsRequest == null){
             throw new ServiceException("参数为空");
         }
+        validateLinkBelongsToGroup(statsRequest.getGid(), statsRequest.getFullShortUrl());
         String fullShortUrl = statsRequest.getFullShortUrl();
         LocalDateTime start = statsRequest.getStartDate();
         LocalDateTime end = statsRequest.getEndDate();
@@ -320,7 +324,23 @@ public class ShortLinkStatsServiceImpl implements IShortLinkStatsService {
 
     @Override
     public PageResult<ShortLinkStatsAccessRecordResponseDto> shortLinkStatsAccessRecord(ShortLinkStatsAccessRecordRequestDto accessRecordRequest) {
+        if (accessRecordRequest == null) {
+            throw new ServiceException("参数为空");
+        }
+        validateLinkBelongsToGroup(accessRecordRequest.getGid(), accessRecordRequest.getFullShortUrl());
         return linkAccessLogStatsService.getAccessRecordPage(accessRecordRequest);
+    }
+
+    private void validateLinkBelongsToGroup(String gid, String fullShortUrl) {
+        if (StrUtil.isBlank(gid) || StrUtil.isBlank(fullShortUrl)) {
+            throw new ServiceException("分组标识和短链接不能为空");
+        }
+        Long count = linkMapper.selectCount(Wrappers.lambdaQuery(Link.class)
+                .eq(Link::getGid, gid)
+                .eq(Link::getFullShortUrl, fullShortUrl));
+        if (count == null || count == 0L) {
+            throw new ServiceException("短链接不存在或不属于该分组");
+        }
     }
 
     @Override

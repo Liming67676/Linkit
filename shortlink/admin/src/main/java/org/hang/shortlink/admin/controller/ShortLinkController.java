@@ -5,7 +5,9 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.SneakyThrows;
+import org.hang.shortlink.admin.service.GroupService;
 import org.hang.shortlink.admin.service.ShortLinkActualRemoteService;
+import org.hang.shortlink.common.exception.ServiceException;
 import org.hang.shortlink.common.pojo.PageResult;
 import org.hang.shortlink.common.pojo.Result;
 import org.hang.shortlink.project.dto.link.request.LinkCreateRequestDto;
@@ -20,6 +22,8 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.HashSet;
+import java.util.Set;
 
 /**
  * 短链接后管控制层
@@ -31,12 +35,15 @@ public class ShortLinkController {
 
     private final ShortLinkActualRemoteService shortLinkActualRemoteService;
 
+    private final GroupService groupService;
+
     /**
      * 创建短链接
      */
     @PostMapping("/api/short-link/admin/v1/create")
     @Operation(summary = "创建短链接", description = "创建一个新的短链接")
     public Result<LikCreateResponseDto> createShortLink(@RequestBody LinkCreateRequestDto createRequest) {
+        groupService.checkGroupBelongsToCurrentUser(createRequest.getGid());
         return shortLinkActualRemoteService.createShortLink(createRequest);
     }
 
@@ -47,6 +54,7 @@ public class ShortLinkController {
     @PostMapping("/api/short-link/admin/v1/create/batch")
     @Operation(summary = "批量创建短链接", description = "批量创建多个短链接")
     public Result<Void> batchCreateShortLink(@Validated @RequestBody ShortLinkBatchCreateRequestDto batchCreateRequest, HttpServletResponse response) {
+        groupService.checkGroupBelongsToCurrentUser(batchCreateRequest.getGid());
         Result<LinkBatchCreateResponseDto> linkList = shortLinkActualRemoteService.batchCreateShortLink(batchCreateRequest);
         return Result.success();
     }
@@ -57,6 +65,10 @@ public class ShortLinkController {
     @PostMapping("/api/short-link/admin/v1/update")
     @Operation(summary = "修改短链接", description = "更新指定短链接的信息")
     public Result<Void> updateShortLink(@RequestBody LinkUpdateRequestDto updateRequest) {
+        groupService.checkGroupBelongsToCurrentUser(updateRequest.getOriginGid());
+        if (updateRequest.getGid() != null && !updateRequest.getGid().equals(updateRequest.getOriginGid())) {
+            groupService.checkGroupBelongsToCurrentUser(updateRequest.getGid());
+        }
         shortLinkActualRemoteService.updateShortLink(updateRequest);
         return Result.success();
     }
@@ -67,6 +79,7 @@ public class ShortLinkController {
     @GetMapping("/api/short-link/admin/v1/page")
     @Operation(summary = "分页查询短链接", description = "分页获取短链接列表")
     public Result<PageResult<LinkPageResponseDto>> pageShortLink(LinkPageQueryDto pageQuery) {
+        groupService.checkGroupBelongsToCurrentUser(pageQuery.getGid());
         return shortLinkActualRemoteService.pageShortLink(pageQuery);
     }
 
@@ -77,6 +90,14 @@ public class ShortLinkController {
     @GetMapping("/api/short-link/admin/v1/count")
     @Operation(summary = "查询短链接分组内数量", description = "查询短链接分组内数量")
     public Result<List<LinkGroupCountResponseDto>> listGroupShortLinkCount(@RequestParam("requestParam") List<String> requestParam){
+        if (requestParam != null && !requestParam.isEmpty()) {
+            Set<String> ownedGids = new HashSet<>(groupService.queryCurrentUserGroupGids());
+            for (String gid : requestParam) {
+                if (!ownedGids.contains(gid)) {
+                    throw new ServiceException("分组不存在或无权访问");
+                }
+            }
+        }
         return shortLinkActualRemoteService.listGroupShortLinkCount(requestParam);
     }
 

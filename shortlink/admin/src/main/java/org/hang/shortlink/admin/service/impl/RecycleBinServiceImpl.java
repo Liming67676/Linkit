@@ -5,6 +5,7 @@ import lombok.RequiredArgsConstructor;
 import org.hang.shortlink.admin.pojo.po.Group;
 import org.hang.shortlink.admin.service.GroupService;
 import org.hang.shortlink.admin.service.RecycleBinService;
+import org.hang.shortlink.common.exception.ServiceException;
 import org.hang.shortlink.common.pojo.PageResult;
 import org.hang.shortlink.common.pojo.Result;
 import org.hang.shortlink.common.utils.UserContext;
@@ -33,6 +34,10 @@ public class RecycleBinServiceImpl implements RecycleBinService {
 
     @Override
     public void saveRecycleBin(RecycleBinSaveRequestDto requestParam) {
+        if (requestParam == null) {
+            throw new ServiceException("加入回收站参数不能为空");
+        }
+        groupService.checkGroupBelongsToCurrentUser(requestParam.getGid());
         recycleBinClient.saveRecycleBin(requestParam);
     }
 
@@ -58,11 +63,19 @@ public class RecycleBinServiceImpl implements RecycleBinService {
 
     @Override
     public void recoverRecycleBin(RecycleBinRecoverRequestDto requestParam) {
+        if (requestParam == null) {
+            throw new ServiceException("恢复回收站参数不能为空");
+        }
+        groupService.checkGroupBelongsToCurrentUser(requestParam.getGid());
         recycleBinClient.recoverRecycleBin(requestParam);
     }
 
     @Override
     public void removeRecycleBin(RecycleBinRemoveRequestDto requestParam) {
+        if (requestParam == null) {
+            throw new ServiceException("删除回收站参数不能为空");
+        }
+        groupService.checkGroupBelongsToCurrentUser(requestParam.getGid());
         recycleBinClient.removeRecycleBin(requestParam);
     }
 }
