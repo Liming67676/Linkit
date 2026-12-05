@@ -24,6 +24,8 @@ import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
+import java.util.List;
+
 @Configuration
 @ConditionalOnClass(DispatcherServlet.class)
 @EnableConfigurationProperties({RateLimitProperties.class, GatewayAccessProperties.class})
@@ -48,7 +50,8 @@ public class WebMvcConfig {
 
     @Bean
     public WebMvcConfigurer webMvcConfigurer(ObjectProvider<RateLimitInterceptor> rateLimitProvider,
-                                             ObjectProvider<GatewayAccessInterceptor> gatewayAccessProvider) {
+                                             ObjectProvider<GatewayAccessInterceptor> gatewayAccessProvider,
+                                             RateLimitProperties rateLimitProperties) {
         return new WebMvcConfigurer() {
             @Override
             public void addInterceptors(InterceptorRegistry registry) {
@@ -61,8 +64,12 @@ public class WebMvcConfig {
                         .excludePathPatterns("/page/**/*.html","/*.html");
                 RateLimitInterceptor rateLimitInterceptor = rateLimitProvider.getIfAvailable();
                 if (rateLimitInterceptor != null) {
+                    List<String> includePaths = rateLimitProperties.getIncludePaths();
+                    if (includePaths == null || includePaths.isEmpty()) {
+                        includePaths = List.of("/api/short-link/**");
+                    }
                     registry.addInterceptor(rateLimitInterceptor)
-                            .addPathPatterns("/api/short-link/admin/v1/**");
+                            .addPathPatterns(includePaths);
                 }
             }
 

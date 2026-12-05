@@ -138,7 +138,7 @@ const formRule = reactive({
   mail: [
     { required: true, message: '请输入邮箱', trigger: 'blur' },
     {
-      pattern: /^([a-zA-Z]|[0-9])(\w|\-)+@[a-zA-Z0-9]+\.([a-zA-Z]{2,4})$/,
+      pattern: /^([a-zA-Z]|[0-9])[\w-]+@[a-zA-Z0-9]+\.([a-zA-Z]{2,4})$/,
       message: '请输入正确的邮箱',
       trigger: 'blur'
     }
@@ -174,6 +174,8 @@ const changeUserInfo = (formEl) => {
           dialogVisible.value = false
           ElMessage.success('修改成功!')
         }
+      }).catch(() => {
+        // 错误提示由 axios 统一处理
       })
     }
   })

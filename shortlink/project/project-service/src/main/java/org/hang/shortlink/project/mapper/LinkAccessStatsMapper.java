@@ -1,9 +1,11 @@
 package org.hang.shortlink.project.mapper;
 
 import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Insert;
 import org.hang.shortlink.project.pojo.po.LinkAccessStats;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
@@ -17,6 +19,30 @@ import java.util.Map;
  * @since 2026-04-26
  */
 public interface LinkAccessStatsMapper extends BaseMapper<LinkAccessStats> {
+
+    /**
+     * 原子累加当前小时的访问统计，避免“先查后插”并发撞唯一键。
+     */
+    @Insert("""
+            INSERT INTO t_link_access_stats
+                (id, full_short_url, `date`, `hour`, weekday, pv, uv, uip, create_time, update_time, del_flag)
+            VALUES
+                (#{id}, #{fullShortUrl}, #{date}, #{hour}, #{weekday}, #{pv}, #{uv}, #{uip}, NOW(), NOW(), 0)
+            ON DUPLICATE KEY UPDATE
+                pv = pv + #{pv},
+                uv = uv + #{uv},
+                uip = uip + #{uip},
+                weekday = #{weekday},
+                update_time = NOW()
+            """)
+    int upsertIncrement(@Param("id") Long id,
+                        @Param("fullShortUrl") String fullShortUrl,
+                        @Param("date") LocalDate date,
+                        @Param("hour") Integer hour,
+                        @Param("weekday") Integer weekday,
+                        @Param("pv") Integer pv,
+                        @Param("uv") Integer uv,
+                        @Param("uip") Integer uip);
 
     // 1. 查询总PV/UV/UIP
     Map<String, Object> selectTotalPvUvUip(

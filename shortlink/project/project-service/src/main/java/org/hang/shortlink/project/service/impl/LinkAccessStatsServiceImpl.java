@@ -1,5 +1,6 @@
 package org.hang.shortlink.project.service.impl;
 
+import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
@@ -14,7 +15,6 @@ import org.hang.shortlink.project.utils.IpUtils;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
-import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.*;
@@ -56,35 +56,16 @@ public class LinkAccessStatsServiceImpl extends ServiceImpl<LinkAccessStatsMappe
         // PV 每次必 +1
         int pvIncrement = 1;
 
-        // 3. 查询当前小时是否已有统计数据
-        LinkAccessStats stats = lambdaQuery()
-                .eq(LinkAccessStats::getFullShortUrl, fullShortUrl)
-                .eq(LinkAccessStats::getDate, date)
-                .eq(LinkAccessStats::getHour, hour)
-                .one();
-
-        if (stats == null) {
-            // 4. 无数据：初始化插入（第一次访问）
-            stats = LinkAccessStats.builder()
-                    .fullShortUrl(fullShortUrl)
-                    .date(date)
-                    .hour(hour)
-                    .weekday(weekday)
-                    .pv(pvIncrement)
-                    .uv(uvIncrement)
-                    .uip(uipIncrement)
-                    .build();
-            save(stats);
-        } else {
-            // 5. 有数据：增量更新
-            lambdaUpdate()
-                    .eq(LinkAccessStats::getId, stats.getId())
-                    .set(LinkAccessStats::getUpdateTime, LocalDateTime.now())
-                    .setSql("pv = pv + " + pvIncrement)
-                    .setSql("uv = uv + " + uvIncrement)
-                    .setSql("uip = uip + " + uipIncrement)
-                    .update();
-        }
+        // 3. 原子 upsert：INSERT 首次数据，冲突时在同一 SQL 内累加
+        linkAccessStatsMapper.upsertIncrement(
+                IdWorker.getId(),
+                fullShortUrl,
+                date,
+                hour,
+                weekday,
+                pvIncrement,
+                uvIncrement,
+                uipIncrement);
     }
 
     /**

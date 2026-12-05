@@ -19,7 +19,7 @@ public interface RecycleBinService {
      * 保存回收站
      * @param requestParam
      */
-    void saveRecycleBin(RecycleBinSaveRequestDto requestParam);
+    Result<Void> saveRecycleBin(RecycleBinSaveRequestDto requestParam);
 
     /**
      * 分页查询当前用户回收站短链接
@@ -32,11 +32,11 @@ public interface RecycleBinService {
      * 恢复回收站
      * @param requestParam
      */
-    void recoverRecycleBin(RecycleBinRecoverRequestDto requestParam);
+    Result<Void> recoverRecycleBin(RecycleBinRecoverRequestDto requestParam);
 
     /**
      * 移除回收站
      * @param requestParam
      */
-    void removeRecycleBin(RecycleBinRemoveRequestDto requestParam);
+    Result<Void> removeRecycleBin(RecycleBinRemoveRequestDto requestParam);
 }

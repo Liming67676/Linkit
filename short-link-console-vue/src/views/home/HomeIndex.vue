@@ -19,11 +19,9 @@
 </template>
 
 <script setup>
-import { ref, getCurrentInstance, onMounted } from 'vue'
+import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { getUsername } from '@/core/auth.js'
-const { proxy } = getCurrentInstance()
-const API = proxy.$API
 const router = useRouter()
 const toMySpace = () => {
   router.push('/home' + '/space')

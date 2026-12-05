@@ -4,9 +4,13 @@
 # Deployment artifacts and private server assets
 short-link部署/
 ssh.txt
+**/ssh.txt
 项目技术/
 论文/
 .workbuddy/
+
+# Local quality reports
+CODE_QUALITY_FIX_REPORT.md
 
 # IDE and OS files
 **/.idea/
@@ -25,6 +29,15 @@ Thumbs.db
 **/logs/
 /shortlink/logs/
 **/*.log
+**/*.log.*
+**/surefire-reports/
+**/failsafe-reports/
+**/jacoco.exec
+**/*.tsbuildinfo
+**/.eslintcache
+**/.vite/
+**/.turbo/
+**/.cache/
 
 # Archives, certificates, private keys, packaged artifacts
 **/*.jar
@@ -39,6 +52,9 @@ Thumbs.db
 **/Dump_*.csv
 
 # Local/private environment files
+**/.env
+**/.env.*
+!**/.env.example
 **/.env.dev
 **/.env.product
 **/.env.*.local

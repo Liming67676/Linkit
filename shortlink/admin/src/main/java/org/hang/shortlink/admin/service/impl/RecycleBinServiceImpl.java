@@ -33,12 +33,13 @@ public class RecycleBinServiceImpl implements RecycleBinService {
     private final GroupService groupService;
 
     @Override
-    public void saveRecycleBin(RecycleBinSaveRequestDto requestParam) {
+    public Result<Void> saveRecycleBin(RecycleBinSaveRequestDto requestParam) {
         if (requestParam == null) {
             throw new ServiceException("加入回收站参数不能为空");
         }
         groupService.checkGroupBelongsToCurrentUser(requestParam.getGid());
-        recycleBinClient.saveRecycleBin(requestParam);
+        Result<Void> result = recycleBinClient.saveRecycleBin(requestParam);
+        return result == null ? Result.failure("回收站服务暂时不可用，请稍后重试") : result;
     }
 
     @Override
@@ -46,14 +47,14 @@ public class RecycleBinServiceImpl implements RecycleBinService {
        // 1. 查找用户分组
         String userInfo = UserContext.getUserInfo();
         if(StrUtil.isEmpty(userInfo)){
-            throw new RuntimeException("用户不存在");
+            throw new ServiceException("请登录后重试");
         }
         List<Group> groups = groupService.lambdaQuery()
                 .select(Group::getGid)
                 .eq(Group::getUsername, userInfo)
                 .list();
         if (groups.isEmpty()) {
-            throw new RuntimeException("用户分组不存在");
+            throw new ServiceException("用户分组不存在");
         }
         // 2. 通过组别gid就可以判定这些组别中的短链接是否过期
         List<String> gidList = groups.stream().map(Group::getGid).toList();
@@ -62,20 +63,22 @@ public class RecycleBinServiceImpl implements RecycleBinService {
     }
 
     @Override
-    public void recoverRecycleBin(RecycleBinRecoverRequestDto requestParam) {
+    public Result<Void> recoverRecycleBin(RecycleBinRecoverRequestDto requestParam) {
         if (requestParam == null) {
             throw new ServiceException("恢复回收站参数不能为空");
         }
         groupService.checkGroupBelongsToCurrentUser(requestParam.getGid());
-        recycleBinClient.recoverRecycleBin(requestParam);
+        Result<Void> result = recycleBinClient.recoverRecycleBin(requestParam);
+        return result == null ? Result.failure("回收站服务暂时不可用，请稍后重试") : result;
     }
 
     @Override
-    public void removeRecycleBin(RecycleBinRemoveRequestDto requestParam) {
+    public Result<Void> removeRecycleBin(RecycleBinRemoveRequestDto requestParam) {
         if (requestParam == null) {
             throw new ServiceException("删除回收站参数不能为空");
         }
         groupService.checkGroupBelongsToCurrentUser(requestParam.getGid());
-        recycleBinClient.removeRecycleBin(requestParam);
+        Result<Void> result = recycleBinClient.removeRecycleBin(requestParam);
+        return result == null ? Result.failure("回收站服务暂时不可用，请稍后重试") : result;
     }
 }

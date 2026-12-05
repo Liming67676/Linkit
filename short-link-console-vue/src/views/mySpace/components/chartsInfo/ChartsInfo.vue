@@ -279,10 +279,9 @@
 </template>
 
 <script setup>
-import { ref, watch, reactive, nextTick, onMounted, onBeforeUnmount } from 'vue'
+import { ref, watch, reactive, nextTick } from 'vue'
 import { ElMessage } from 'element-plus'
 import html2canvas from 'html2canvas'
-import TitleContent from './TitleContent.vue'
 import * as echarts from 'echarts'
 import 'echarts/map/js/china.js'
 import 'echarts/map/js/world.js'
@@ -308,6 +307,7 @@ import defaultImg from '@/assets/png/短链默认图标.png'
 import opera from '@/assets/png/opera.png'
 import IE from '@/assets/png/IE.png'
 import { getTodayFormatDate, getLastWeekFormatDate } from '@/utils/plugins.js'
+import { useChartLifecycle } from './useChartLifecycle.js'
 
 // 选择时间
 const shortcuts = [
@@ -870,52 +870,8 @@ const initWorldMap = () => {
   }
   worldMap.setOption(option)
 }
-const initMap = () => {
-  initChinaMap()
-  initWorldMap()
-}
-// 访问次数相关
-const isLine = ref(true)
 // 访问曲线数据请求
-// 图表无数据时的统一占位提示
-const EMPTY_TEXT = '所选日期内没有访问数据'
-const emptyGraphic = (show) =>
-  show
-    ? [
-        {
-          type: 'text',
-          left: 'center',
-          top: 'middle',
-          silent: true,
-          style: { text: EMPTY_TEXT, fill: '#ababab', fontSize: 13 }
-        }
-      ]
-    : []
-// 统一登记 ECharts 实例：复用已有实例，卸载时统一释放，避免反复 init 造成内存泄漏
-const chartInstances = new Set()
-const keepChart = (chart) => {
-  if (chart) chartInstances.add(chart)
-  return chart
-}
-// 窗口尺寸变化时统一重绘（原实现没有任何 resize 处理，窗口缩放后图表会错位）
-let resizeTimer = null
-const handleResize = () => {
-  clearTimeout(resizeTimer)
-  resizeTimer = setTimeout(() => {
-    chartInstances.forEach((chart) => {
-      if (chart && !chart.isDisposed()) chart.resize()
-    })
-  }, 150)
-}
-onMounted(() => window.addEventListener('resize', handleResize))
-onBeforeUnmount(() => {
-  window.removeEventListener('resize', handleResize)
-  clearTimeout(resizeTimer)
-  chartInstances.forEach((chart) => {
-    if (chart && !chart.isDisposed()) chart.dispose()
-  })
-  chartInstances.clear()
-})
+const { keepChart, emptyGraphic, resizeCharts } = useChartLifecycle()
 const initLineChart = () => {
   const lineChartDom = document.querySelector('.lineChart')
   if (!lineChartDom) return
@@ -1141,9 +1097,7 @@ const handleOpened = () => {
     initPieChart(pieUserTypeRef.value, userTypeList.value, ['新访客', '旧访客'])
     initPieChart(pieNetworkRef.value, netWorkList.value, networkLabels.value)
     initPieChart(pieDeviceRef.value, deviceList.value, deviceLabels.value)
-    chartInstances.forEach((chart) => {
-      if (chart && !chart.isDisposed()) chart.resize()
-    })
+    resizeCharts()
   })
 }
 

@@ -82,12 +82,9 @@
 </template>
 
 <script setup>
-import { reactive, ref, onMounted, nextTick, watch, onBeforeUnmount, getCurrentInstance } from 'vue'
+import { reactive, ref, watch, onBeforeUnmount, getCurrentInstance } from 'vue'
 import { ElMessage } from 'element-plus'
-import { useStore } from 'vuex'
 
-const store = useStore()
-const defaultDomain = store.state.domain ?? ' '
 const props = defineProps({
   groupInfo: Array,
   isSingle: Boolean,
@@ -130,7 +127,7 @@ const shortcuts = [
   }
 ]
 // eslint-disable-next-line vue/no-dupe-keys
-const groupInfo = ref()
+const groupInfo = ref([])
 const formData = reactive({
   domain: props.domain,
   originUrl: null,
@@ -140,14 +137,6 @@ const formData = reactive({
   describe: null,
   validDateType: 0
 })
-watch(
-  () => formData,
-  nV => {
-  },
-  {
-    deep: true
-  }
-)
 const initFormData = () => {
   formData.domain = props.domain
   formData.originUrl = null
@@ -179,6 +168,9 @@ const queryTitle = (url) => {
     isLoading.value = true
     API.smallLinkPage.queryTitle({ url: url }).then((res) => {
       formData.describe = res?.data?.data
+    }).catch(() => {
+      // 错误提示由 axios 统一处理
+    }).finally(() => {
       isLoading.value = false
     })
   }
@@ -213,12 +205,12 @@ watch(
 watch(
   () => props.groupInfo,
   (nV) => {
-    groupInfo.value = nV
+    groupInfo.value = nV || []
     // console.log('默认的gid', props.defaultGid)
     if (props.defaultGid) {
       formData.gid = props.defaultGid
     } else {
-      formData.gid = nV[0].gid
+      formData.gid = groupInfo.value[0]?.gid || null
     }
   },
   {
@@ -227,11 +219,11 @@ watch(
 )
 watch(
   () => props.defaultGid,
-  (nV) => {
+  () => {
     if (props.defaultGid) {
       formData.gid = props.defaultGid
     } else {
-      formData.gid = nV[0].gid
+      formData.gid = groupInfo.value[0]?.gid || null
     }
   },
   {
@@ -313,24 +305,30 @@ const onSubmit = async (formEl) => {
     submitDisable.value = false
     return
   }
-  await formEl.validate(async (valid, fields) => {
+  await formEl.validate(async (valid) => {
     if (valid) {
-      const res = await API.smallLinkPage.addSmallLink(formData)
-      if (!res?.data?.success) {
-        if (res?.data?.code === 'A000001') {
-          ElMessage.warning({
-            message: res.data.message,
-            duration: 5000
-          })
+      try {
+        const res = await API.smallLinkPage.addSmallLink(formData)
+        if (!res?.data?.success) {
+          if (res?.data?.code === 'A000001') {
+            ElMessage.warning({
+              message: res.data.message,
+              duration: 5000
+            })
+          } else {
+            ElMessage.error(res.data.message)
+          }
         } else {
-          ElMessage.error(res.data.message)
+          ElMessage.success('创建成功！')
+          emits('onSubmit', false)
         }
-      } else {
-        ElMessage.success('创建成功！')
-        emits('onSubmit', false)
+      } catch {
+        // 错误提示由 axios 统一处理
+      } finally {
         submitDisable.value = false
       }
     } else {
+      submitDisable.value = false
       ElMessage.error('创建失败！')
     }
   })

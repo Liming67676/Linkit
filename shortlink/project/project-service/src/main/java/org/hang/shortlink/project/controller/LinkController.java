@@ -18,6 +18,7 @@ import org.hang.shortlink.project.dto.link.reseponse.LinkBatchCreateResponseDto;
 import org.hang.shortlink.project.dto.link.reseponse.LinkGroupCountResponseDto;
 import org.hang.shortlink.project.dto.link.reseponse.LinkPageResponseDto;
 import org.hang.shortlink.project.service.ILinkService;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import java.io.IOException;
@@ -34,6 +35,7 @@ import java.util.List;
 @RestController
 @RequestMapping()
 @RequiredArgsConstructor
+@Validated
 @Tag(name = "短链接管理", description = "短链接增删改查及跳转相关接口")
 public class LinkController {
 
@@ -45,7 +47,7 @@ public class LinkController {
      */
     @GetMapping("/api/short-link/v1/page")
     @Operation(summary = "分页查询短链接", description = "分页获取短链接列表")
-    public Result<PageResult<LinkPageResponseDto>> pageLink(LinkPageQueryDto pageQuery){
+    public Result<PageResult<LinkPageResponseDto>> pageLink(@Validated LinkPageQueryDto pageQuery){
         PageResult<LinkPageResponseDto> pageDTO = linkService.pageLink(pageQuery);
         return Result.success(pageDTO);
     }
@@ -56,7 +58,7 @@ public class LinkController {
      */
     @PostMapping("/api/short-link/v1/create")
     @Operation(summary = "创建短链接", description = "创建一个新的短链接")
-    public Result<LikCreateResponseDto> createLink(@RequestBody LinkCreateRequestDto createRequest){
+    public Result<LikCreateResponseDto> createLink(@Validated @RequestBody LinkCreateRequestDto createRequest){
         LikCreateResponseDto createVO = linkService.createLink(createRequest);
         return Result.success(createVO);
     }
@@ -66,7 +68,7 @@ public class LinkController {
      */
     @PostMapping("/api/short-link/create/batch")
     @Operation(summary = "批量创建短链接", description = "批量创建多个短链接")
-    public Result<LinkBatchCreateResponseDto> batchCreateShortLink(@RequestBody ShortLinkBatchCreateRequestDto batchCreateRequest) {
+    public Result<LinkBatchCreateResponseDto> batchCreateShortLink(@Validated @RequestBody ShortLinkBatchCreateRequestDto batchCreateRequest) {
         return Result.success(linkService.batchCreateShortLink(batchCreateRequest));
     }
 
@@ -75,7 +77,7 @@ public class LinkController {
      */
     @PostMapping("/api/short-link/v1/update")
     @Operation(summary = "修改短链接", description = "更新指定短链接的信息")
-    public Result<Boolean> updateLink(@RequestBody LinkUpdateRequestDto updateRequest){
+    public Result<Boolean> updateLink(@Validated @RequestBody LinkUpdateRequestDto updateRequest){
         Boolean flag = linkService.updateLink(updateRequest);
         return Result.success(Boolean.TRUE.equals(flag));
     }

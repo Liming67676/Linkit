@@ -456,7 +456,7 @@
       direction="rtl"
       size="420px"
       :show-close="false"
-      @close="qrCodeDrawer = false; qrCodeOssUrl = ''"
+      @close="closeQrCode"
     >
       <template #header>
         <div class="drawer-header">
@@ -631,11 +631,9 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted, onBeforeUnmount, getCurrentInstance, watch, nextTick, shallowRef } from 'vue'
-import { useRouter } from 'vue-router'
+import { ref, reactive, computed, onMounted, getCurrentInstance, watch, nextTick, shallowRef } from 'vue'
 import Sortable from 'sortablejs'
-import { cloneDeep } from 'lodash'
-import { removeKey, removeUsername, getToken, getUsername } from '@/core/auth.js'
+import { getUsername } from '@/core/auth.js'
 // 统计抽屉里带着 echarts、中国/世界地图、html2canvas（约 1.2MB），改成按需加载：
 // 先把模块取回来，再同步挂载组件，保证挂载后能立刻拿到 ref 调用 isVisible()
 let chartsInfoModule = null
@@ -652,15 +650,15 @@ import { getTodayFormatDate, getLastWeekFormatDate } from '@/utils/plugins.js'
 import EditLink from './components/editLink/EditLink.vue'
 import { ElMessage } from 'element-plus'
 import defaultImg from '@/assets/png/短链默认图标.png'
+import { useQrCode } from './composables/useQrCode.js'
+import { useAccountDrawer } from './composables/useAccountDrawer.js'
 
-const router = useRouter()
 const nums = ref(0)
 const favicon1 = ref()
 const originUrl1 = ref()
 const orderIndex = ref(0)
 const { proxy } = getCurrentInstance()
 const API = proxy.$API
-const passwordPattern = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z\d]).{8,}$/
 // 统计抽屉：chartsComp 存已加载的组件，chartsMounted 控制是否挂载
 const chartsComp = shallowRef(null)
 const chartsMounted = ref(false)
@@ -675,125 +673,24 @@ const editableTabs = ref([])
 const userName = ref('')
 const userInitial = ref('')
 
-// 个人信息抽屉（查看/编辑双模式）
-const profileDrawer = ref(false)
-const profileMode = ref('view')
-const profileInfo = ref(null)
-const showProfileDrawer = async () => {
-  profileMode.value = 'view'
-  profileDrawer.value = true
-  try {
-    const username = getUsername()
-    const res = await API.user.queryUserByUsername(username)
-    if (res?.data?.data) {
-      profileInfo.value = res.data.data
-    } else {
-      profileInfo.value = { username: getUsername() || '', phone: '', realName: '', mail: '' }
-    }
-  } catch {
-    profileInfo.value = { username: getUsername() || '', phone: '', realName: '', mail: '' }
-  }
-}
-const switchToEdit = async () => {
-  const username = getUsername()
-  try {
-    const res = await API.user.queryUserInfo(username)
-    if (res?.data?.data) {
-      editProfileForm.value = cloneDeep(res.data.data)
-    } else {
-      editProfileForm.value = cloneDeep(profileInfo.value || {})
-    }
-  } catch {
-    editProfileForm.value = cloneDeep(profileInfo.value || {})
-  }
-  editProfileForm.value.password = ''
-  profileMode.value = 'edit'
-}
-const editProfileForm = ref({})
-const editProfileFormRef = ref()
-const editProfileLoading = ref(false)
-const editProfileRules = reactive({
-  phone: [
-    { required: true, message: '请输入手机号', trigger: 'blur' },
-    { pattern: /^1[3|5|7|8|9]\d{9}$/, message: '请输入正确的手机号', trigger: 'blur' },
-    { min: 11, max: 11, message: '手机号必须是11位', trigger: 'blur' }
-  ],
-  mail: [
-    { required: true, message: '请输入邮箱', trigger: 'blur' },
-    { pattern: /^([a-zA-Z]|[0-9])(\w|\-)+@[a-zA-Z0-9]+\.([a-zA-Z]{2,4})$/, message: '请输入正确的邮箱', trigger: 'blur' }
-  ],
-  password: [
-    {
-      validator: (rule, value, callback) => {
-        if (!value) {
-          callback()
-          return
-        }
-        if (!passwordPattern.test(value)) {
-          callback(new Error('密码需至少8位，且包含大写字母、小写字母、数字和特殊符号'))
-          return
-        }
-        callback()
-      },
-      trigger: 'blur'
-    }
-  ]
-})
-const submitEditProfile = async () => {
-  const formEl = editProfileFormRef.value
-  if (!formEl) return
-  formEl.validate(async (valid) => {
-    if (!valid) return
-    editProfileLoading.value = true
-    try {
-      const res = await API.user.editUser(editProfileForm.value)
-      if (res?.data?.code !== '0') {
-        ElMessage.error(res.data.message)
-      } else {
-        ElMessage.success('修改成功')
-        const username = getUsername()
-        const infoRes = await API.user.queryUserByUsername(username)
-        profileInfo.value = infoRes?.data?.data || { username: getUsername() || '', phone: '', realName: '', mail: '' }
-        profileMode.value = 'view'
-      }
-    } catch {
-      ElMessage.error('修改失败，请重试')
-    } finally {
-      editProfileLoading.value = false
-    }
-  })
-}
+// 个人信息与退出登录抽屉
+const {
+  profileDrawer,
+  profileMode,
+  profileInfo,
+  editProfileForm,
+  editProfileFormRef,
+  editProfileLoading,
+  editProfileRules,
+  showProfileDrawer,
+  switchToEdit,
+  submitEditProfile,
+  logoutDrawer,
+  logoutLoading,
+  showLogoutDrawer,
+  confirmLogout
+} = useAccountDrawer({ api: API })
 
-// 退出抽屉
-const logoutDrawer = ref(false)
-const logoutLoading = ref(false)
-const showLogoutDrawer = () => {
-  logoutDrawer.value = true
-}
-const confirmLogout = async () => {
-  logoutLoading.value = true
-  try {
-    await API.user.logout()
-    ElMessage.success('已安全退出')
-  } catch {
-    ElMessage.warning('服务端退出失败，已清除本地登录状态')
-  } finally {
-    removeUsername()
-    removeKey()
-    logoutDrawer.value = false
-    router.push('/login')
-    logoutLoading.value = false
-  }
-}
-
-const afterAddLink = () => {
-  setTimeout(() => {
-    getGroupInfo(queryPage)
-  }, 0)
-  if (editLinkRef.value) {
-    editLinkRef.value.initFormData()
-  }
-}
 const statsFormData = reactive({
   endDate: getTodayFormatDate(),
   startDate: getLastWeekFormatDate(),
@@ -916,7 +813,7 @@ const initSortable = (className) => {
   Sortable.create(table, {
     animation: 150,
     onStart: () => {},
-    onEnd: async ({ to, from, oldIndex, newIndex, clone, pullMode }) => {
+    onEnd: async ({ oldIndex, newIndex }) => {
       if (newIndex !== oldIndex) {
         if (selectedIndex.value === oldIndex) {
           selectedIndex.value = newIndex
@@ -946,10 +843,6 @@ onMounted(async () => {
     loadChartsInfo().catch(() => {})
   }, 2000)
 })
-onBeforeUnmount(() => {
-  releaseQrCodeObjectUrl()
-})
-
 const tableData = ref([])
 // 表格加载态：切换分组/翻页/排序期间覆盖旧数据，避免"左变右不变"
 const tableLoading = ref(false)
@@ -996,6 +889,12 @@ const currentCacheKey = () =>
 const queryPage = async () => {
   const seq = ++requestSeq
   pageParams.gid = editableTabs.value?.[selectedIndex.value]?.gid
+  if (!pageParams.gid) {
+    tableData.value = []
+    totalNums.value = 0
+    tableLoading.value = false
+    return
+  }
   nums.value = editableTabs.value?.[selectedIndex.value]?.shortLinkCount || 0
   const cacheKey = currentCacheKey()
   const cached = pageCache.get(cacheKey)
@@ -1044,32 +943,45 @@ const handleCurrentChange = (val) => {
   !isRecycleBin.value ? queryPage() : queryRecycleBinPage()
 }
 const getGroupInfo = async (fn) => {
-  // 列表刷新前记住当前选中的 gid，刷新后按 gid 找回，避免下标漂移选到别的分组
-  const currentGid = editableTabs.value?.[selectedIndex.value]?.gid
-  const res = await API.group.queryGroup()
-  const groupList = res.data?.data?.reverse() || []
-  editableTabs.value = groupList
-  const gids = groupList.map(item => item.gid)
-  if (gids.length > 0) {
-    const countRes = await API.group.queryLinkCount({ requestParam: gids })
-    if (countRes?.data?.success) {
-      const countMap = {}
-      ;(countRes.data.data || []).forEach(item => {
-        countMap[item.gid] = item.shortLinkCount
-      })
-      editableTabs.value = groupList.map(item => ({
-        ...item,
-        shortLinkCount: countMap[item.gid] ?? item.shortLinkCount ?? 0
-      }))
+  try {
+    // 列表刷新前记住当前选中的 gid，刷新后按 gid 找回，避免下标漂移选到别的分组
+    const currentGid = editableTabs.value?.[selectedIndex.value]?.gid
+    const res = await API.group.queryGroup()
+    const groupList = [...(res?.data?.data || [])].reverse()
+    editableTabs.value = groupList
+    const gids = groupList.map(item => item.gid)
+    if (gids.length > 0) {
+      const countRes = await API.group.queryLinkCount({ requestParam: gids })
+      if (countRes?.data?.success) {
+        const countMap = {}
+        ;(countRes.data.data || []).forEach(item => {
+          countMap[item.gid] = item.shortLinkCount
+        })
+        editableTabs.value = groupList.map(item => ({
+          ...item,
+          shortLinkCount: countMap[item.gid] ?? item.shortLinkCount ?? 0
+        }))
+      }
+    } else {
+      selectedIndex.value = 0
+      tableData.value = []
+      totalNums.value = 0
+      return
     }
+    if (currentGid && editableTabs.value.length) {
+      const idx = editableTabs.value.findIndex(item => item.gid === currentGid)
+      selectedIndex.value = idx >= 0
+        ? idx
+        : Math.min(Math.max(selectedIndex.value, 0), editableTabs.value.length - 1)
+    }
+    fn && fn()
+  } catch {
+    // 请求失败时由 axios 统一提示，这里清空列表避免展示过期分组
+    editableTabs.value = []
+    tableData.value = []
+    totalNums.value = 0
+    selectedIndex.value = 0
   }
-  if (currentGid && editableTabs.value.length) {
-    const idx = editableTabs.value.findIndex(item => item.gid === currentGid)
-    selectedIndex.value = idx >= 0
-      ? idx
-      : Math.min(Math.max(selectedIndex.value, 0), editableTabs.value.length - 1)
-  }
-  fn && fn()
 }
 getGroupInfo(queryPage)
 const updatePage = () => {
@@ -1147,15 +1059,20 @@ const addGroup = async () => {
     return
   }
   addGroupLoading.value = true
-  const res1 = await API.group.addGroup({ name })
-  if (res1?.data.success) {
-    ElMessage.success('添加成功')
-    getGroupInfo(queryPage)
-  } else {
-    ElMessage.error(res1?.data.message)
+  try {
+    const res1 = await API.group.addGroup({ name })
+    if (res1?.data.success) {
+      ElMessage.success('添加成功')
+      isAddGroup.value = false
+      getGroupInfo(queryPage)
+    } else {
+      ElMessage.error(res1?.data.message)
+    }
+  } catch {
+    // 错误提示由 axios 统一处理
+  } finally {
+    addGroupLoading.value = false
   }
-  isAddGroup.value = false
-  addGroupLoading.value = false
 }
 const groupDeleteDrawer = ref(false)
 const groupDeleteTarget = ref(null)
@@ -1233,20 +1150,24 @@ const editGroup = async () => {
     return
   }
   editGroupLoading.value = true
-  const res = await API.group.editGroup({ gid: editGid.value, name })
-  if (res.data.success) {
-    ElMessage.success('编辑成功')
-    getGroupInfo(queryPage)
-  } else {
-    ElMessage.error('编辑失败')
+  try {
+    const res = await API.group.editGroup({ gid: editGid.value, name })
+    if (res.data.success) {
+      ElMessage.success('编辑成功')
+      isEditGroup.value = false
+      getGroupInfo(queryPage)
+    } else {
+      ElMessage.error('编辑失败')
+    }
+  } catch {
+    // 错误提示由 axios 统一处理
+  } finally {
+    editGroupLoading.value = false
   }
-  isEditGroup.value = false
-  editGroupLoading.value = false
 }
 const isAddLinkDrawer = ref(false)
 const isAddLinkDrawerBatch = ref(false)
 const selectedDomain = ref('lnko.cn')
-const domainOptions = ['lnko.cn']
 const quickUrl = ref('')
 const quickUrlLoading = ref(false)
 const quickUrlReg = /^https?:\/\/.+/
@@ -1356,49 +1277,14 @@ const coverEditLink = () => {
 }
 
 // 二维码抽屉
-const qrCodeDrawer = ref(false)
-const qrCodeOssUrl = ref('')
-const qrCodeLoading = ref(false)
-const qrCodeRow = ref(null)
-let qrCodeObjectUrl = ''
-const showQrCode = async (row) => {
-  qrCodeRow.value = row
-  qrCodeLoading.value = true
-  releaseQrCodeObjectUrl()
-  qrCodeOssUrl.value = ''
-  qrCodeDrawer.value = true
-  try {
-    const url = normalizeUrl(row.fullShortUrl)
-    const res = await API.smallLinkPage.generateQrCode({ url, width: 300, height: 300 })
-    if (res?.data?.success) {
-      const previewUrl = res.data.data?.url
-      const objectKey = new URL(previewUrl, window.location.origin).searchParams.get('objectKey')
-      const previewRes = await API.smallLinkPage.previewQrCode({ objectKey })
-      qrCodeObjectUrl = URL.createObjectURL(previewRes.data)
-      qrCodeOssUrl.value = qrCodeObjectUrl
-    } else {
-      ElMessage.error(res?.data?.message || '生成二维码失败')
-    }
-  } catch {
-    ElMessage.error('生成二维码失败')
-  } finally {
-    qrCodeLoading.value = false
-  }
-}
-const releaseQrCodeObjectUrl = () => {
-  if (!qrCodeObjectUrl) return
-  URL.revokeObjectURL(qrCodeObjectUrl)
-  qrCodeObjectUrl = ''
-}
-const downloadQrCode = () => {
-  if (!qrCodeOssUrl.value) return
-  const a = document.createElement('a')
-  a.href = qrCodeOssUrl.value
-  a.download = '二维码.png'
-  a.target = '_blank'
-  a.click()
-  ElMessage.success('二维码已下载')
-}
+const {
+  qrCodeDrawer,
+  qrCodeOssUrl,
+  qrCodeLoading,
+  showQrCode,
+  closeQrCode,
+  downloadQrCode
+} = useQrCode({ api: API, normalizeUrl })
 
 // 删除确认抽屉
 const deleteDrawer = ref(false)
@@ -1413,27 +1299,32 @@ const showDeleteDrawer = (row, mode) => {
 const confirmDelete = async () => {
   if (!deleteTarget.value) return
   deleteLoading.value = true
-  const { gid, fullShortUrl } = deleteTarget.value
-  if (deleteDrawerMode.value === 'recycle') {
-    const res = await API.smallLinkPage.toRecycleBin({ gid, fullShortUrl })
-    if (res?.data?.code !== '0') {
-      ElMessage.error(res.data.message)
+  try {
+    const { gid, fullShortUrl } = deleteTarget.value
+    if (deleteDrawerMode.value === 'recycle') {
+      const res = await API.smallLinkPage.toRecycleBin({ gid, fullShortUrl })
+      if (res?.data?.code !== '0') {
+        ElMessage.error(res.data.message)
+      } else {
+        ElMessage.success('已移入回收站')
+        getGroupInfo(queryPage)
+      }
     } else {
-      ElMessage.success('已移入回收站')
-      getGroupInfo(queryPage)
+      const res = await API.smallLinkPage.removeLink({ gid, fullShortUrl })
+      if (res?.data?.code !== '0') {
+        ElMessage.error(res.data.message)
+      } else {
+        ElMessage.success('已删除')
+        queryRecycleBinPage()
+      }
     }
-  } else {
-    const res = await API.smallLinkPage.removeLink({ gid, fullShortUrl })
-    if (res?.data?.code !== '0') {
-      ElMessage.error(res.data.message)
-    } else {
-      ElMessage.success('已删除')
-      queryRecycleBinPage()
-    }
+  } catch {
+    // 错误提示由 axios 统一处理
+  } finally {
+    deleteLoading.value = false
+    deleteDrawer.value = false
+    deleteTarget.value = null
   }
-  deleteLoading.value = false
-  deleteDrawer.value = false
-  deleteTarget.value = null
 }
 
 const recoverLink = (data) => {
@@ -1441,9 +1332,13 @@ const recoverLink = (data) => {
   API.smallLinkPage
     .recoverLink({ gid, fullShortUrl })
     .then((res) => {
-      ElMessage.success('恢复成功')
-      queryRecycleBinPage()
-      getGroupInfo()
+      if (res?.data?.success === false) {
+        ElMessage.error(res?.data?.message || '恢复失败')
+      } else {
+        ElMessage.success('恢复成功')
+        queryRecycleBinPage()
+        getGroupInfo()
+      }
     })
     .catch(() => {
       ElMessage.error('恢复失败')

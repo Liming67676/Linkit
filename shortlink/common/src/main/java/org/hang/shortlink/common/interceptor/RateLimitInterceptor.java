@@ -6,6 +6,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.hang.shortlink.common.pojo.Result;
 import org.hang.shortlink.common.propreties.RateLimitProperties;
+import org.hang.shortlink.common.utils.ClientIpUtils;
 import org.hang.shortlink.common.utils.UserContext;
 import org.redisson.api.RRateLimiter;
 import org.redisson.api.RateIntervalUnit;
@@ -45,10 +46,10 @@ public class RateLimitInterceptor implements HandlerInterceptor {
 
         if (isCreatePath(requestURI)) { // 创键用户限流
             String username = UserContext.getUserInfo();
-            key = CREATE_RATE_KEY_PREFIX + (StrUtil.isBlank(username) ? getIpAddress(request) : username);
+            key = CREATE_RATE_KEY_PREFIX + (StrUtil.isBlank(username) ? ClientIpUtils.getClientIp(request) : username);
             qps = rateLimitProperties.getCreateQps();
         } else { // 其它ip限流
-            key = ACCESS_RATE_KEY_PREFIX + getIpAddress(request);
+            key = ACCESS_RATE_KEY_PREFIX + ClientIpUtils.getClientIp(request);
             qps = rateLimitProperties.getAccessQps();
         }
 
@@ -68,21 +69,8 @@ public class RateLimitInterceptor implements HandlerInterceptor {
         return true;
     }
 
-    private String getIpAddress(HttpServletRequest request) {
-        String ip = request.getHeader("X-Forwarded-For");
-        if (StrUtil.isBlank(ip) || "unknown".equalsIgnoreCase(ip)) {
-            ip = request.getHeader("Proxy-Client-IP");
-        }
-        if (StrUtil.isBlank(ip) || "unknown".equalsIgnoreCase(ip)) {
-            ip = request.getHeader("X-Real-IP");
-        }
-        if (StrUtil.isBlank(ip) || "unknown".equalsIgnoreCase(ip)) {
-            ip = request.getRemoteAddr();
-        }
-        return ip.contains(",") ? ip.split(",")[0].trim() : ip;
-    }
-
     private boolean isCreatePath(String requestURI) {
-        return rateLimitProperties.getCreatePaths().stream().anyMatch(requestURI::startsWith);
+        return rateLimitProperties.getCreatePaths() != null
+                && rateLimitProperties.getCreatePaths().stream().anyMatch(requestURI::startsWith);
     }
 }

@@ -74,12 +74,9 @@
 </template>
 
 <script setup>
-import { reactive, ref, onMounted, nextTick, watch, onBeforeUnmount, getCurrentInstance } from 'vue'
+import { reactive, ref, watch, onBeforeUnmount, getCurrentInstance } from 'vue'
 import { ElMessage } from 'element-plus'
-import { useStore } from 'vuex'
 
-const store = useStore()
-const defaultDomain = store.state.domain ?? ' '
 const props = defineProps({
   groupInfo: Array,
   defaultGid: String,
@@ -121,7 +118,7 @@ const shortcuts = [
   }
 ]
 // eslint-disable-next-line vue/no-dupe-keys
-const groupInfo = ref()
+const groupInfo = ref([])
 const formData = reactive({
   domain: props.domain,
   originUrls: null,
@@ -186,9 +183,13 @@ watch(
 watch(
   () => props.groupInfo,
   (nV) => {
-    groupInfo.value = nV
+    groupInfo.value = nV || []
     // console.log('默认的gid', props.defaultGid)
-    formData.gid = nV[0].gid
+    if (props.defaultGid) {
+      formData.gid = props.defaultGid
+    } else {
+      formData.gid = groupInfo.value[0]?.gid || null
+    }
   },
   {
     immediate: true
@@ -196,11 +197,11 @@ watch(
 )
 watch(
   () => props.defaultGid,
-  (nV) => {
+  () => {
     if (props.defaultGid) {
       formData.gid = props.defaultGid
     } else {
-      formData.gid = nV[0].gid
+      formData.gid = groupInfo.value[0]?.gid || null
     }
   },
   {
@@ -288,18 +289,25 @@ const onSubmit = async (formEl) => {
     submitDisable.value = false
     return
   }
-  await formEl.validate(async (valid, fields) => {
+  await formEl.validate(async (valid) => {
     if (valid) {
-      let { describes, originUrls } = formData
-      describes = transferStrToArray(describes)
-      originUrls = transferStrToArray(originUrls)
-      const res = await API.smallLinkPage.addLinks({ ...formData, describes, originUrls })
-      if (res?.data?.success) {
-        ElMessage.success('创建成功！')
-        emits('onSubmit', false)
-      } else {
-        ElMessage.error(res?.data?.message || '创建失败！')
+      try {
+        let { describes, originUrls } = formData
+        describes = transferStrToArray(describes)
+        originUrls = transferStrToArray(originUrls)
+        const res = await API.smallLinkPage.addLinks({ ...formData, describes, originUrls })
+        if (res?.data?.success) {
+          ElMessage.success('创建成功！')
+          emits('onSubmit', false)
+        } else {
+          ElMessage.error(res?.data?.message || '创建失败！')
+        }
+      } catch {
+        // 错误提示由 axios 统一处理
+      } finally {
+        submitDisable.value = false
       }
+    } else {
       submitDisable.value = false
     }
   })

@@ -12,7 +12,7 @@
 
       <el-form-item label="短链分组" prop="gid">
         <el-select v-model="formData.gid" placeholder="请选择">
-          <el-option v-for="item in groupInfo" :key="item.gid" :label="item.name" :value="item.gid" />
+          <el-option v-for="item in groupOptions" :key="item.gid" :label="item.name" :value="item.gid" />
         </el-select>
       </el-form-item>
       <el-form-item label="短链域名">
@@ -40,7 +40,7 @@
 </template>
 
 <script setup>
-import { reactive, ref, onMounted, nextTick, watch, onBeforeUnmount, getCurrentInstance } from 'vue'
+import { reactive, ref, watch, onBeforeUnmount, getCurrentInstance } from 'vue'
 import { useStore } from 'vuex'
 import {ElMessage} from "element-plus";
 
@@ -80,7 +80,7 @@ const shortcuts = [
     },
   },
 ]
-const groupInfo = ref()
+const groupOptions = ref([])
 const formData = reactive({
   domain: editData.domain || defaultDomain,
   originUrl: editData.originUrl,
@@ -144,8 +144,10 @@ watch(
 watch(
   () => props.groupInfo,
   nV => {
-    groupInfo.value = nV
-    formData.gid = nV[0].gid
+    groupOptions.value = nV || []
+    if (!props.editData?.gid) {
+      formData.gid = groupOptions.value[0]?.gid || null
+    }
   },
   {
     immediate: true
@@ -222,12 +224,16 @@ const onSubmit = async (formEl) => {
   await formEl.validate(async (valid) => {
     if (valid) {
       emits('onSubmit', false)
-      const res = await API.smallLinkPage.editSmallLink(formData)
-      if (res?.data?.code !== '0') {
-        ElMessage.error(res.data.message)
-      } else {
-        ElMessage.success('修改成功')
-        emits('updatePage')
+      try {
+        const res = await API.smallLinkPage.editSmallLink(formData)
+        if (res?.data?.code !== '0') {
+          ElMessage.error(res.data.message)
+        } else {
+          ElMessage.success('修改成功')
+          emits('updatePage')
+        }
+      } catch {
+        // 错误提示由 axios 统一处理
       }
     }
   })

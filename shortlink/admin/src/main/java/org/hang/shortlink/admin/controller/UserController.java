@@ -6,6 +6,7 @@ import cn.hutool.core.util.StrUtil;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.groups.Default;
 import lombok.RequiredArgsConstructor;
 import org.apache.ibatis.annotations.Param;
 import org.hang.shortlink.admin.pojo.dto.req.UserLoginDto;
@@ -74,7 +75,7 @@ public class UserController {
      */
     @PostMapping("/api/short-link/admin/v1/user/register")
     @Operation(summary = "用户注册", description = "新用户注册接口")
-    public Result saveUser(@RequestBody @Validated UserReqDto userReqDto) {
+    public Result saveUser(@RequestBody @Validated({Default.class, UserReqDto.Register.class}) UserReqDto userReqDto) {
         userService.saveUser(userReqDto);
         return Result.success();
     }

@@ -48,6 +48,15 @@ http.interceptors.response.use(
                 removeKey()
                 removeUsername()
                 router.push('/login')
+            } else {
+                const message = err.response.data?.message
+                if (message) {
+                    ElMessage.error(message)
+                } else if (err.response.status >= 500) {
+                    ElMessage.error('服务暂时不可用，请稍后重试')
+                } else {
+                    ElMessage.error('请求失败，请检查参数后重试')
+                }
             }
         } else {
             ElMessage.error('网络连接异常，请检查网络或稍后重试')

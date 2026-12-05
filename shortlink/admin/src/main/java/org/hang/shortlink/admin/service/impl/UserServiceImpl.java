@@ -135,15 +135,14 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
         if(StrUtil.isNotEmpty(userReqDto.getMail()) && !Pattern.matches(RegConstant.mailReg, userReqDto.getMail())){
             throw new ServiceException("邮箱错误");
         }
-        boolean updated = lambdaUpdate()
+        var update = lambdaUpdate()
                 .set(User::getPhone, userReqDto.getPhone())
-                .set(StrUtil.isNotEmpty(userReqDto.getPassword()),
-                        User::getPassword, PasswordEncoderUtil.encode(userReqDto.getPassword()))
-                .set(StrUtil.isNotEmpty(userReqDto.getMail()),
-                        User::getMail, userReqDto.getMail())
-                .set(StrUtil.isNotEmpty(userReqDto.getRealName()),User::getRealName,userReqDto.getRealName())
-                .eq(User::getUsername,username)
-                .update();
+                .set(StrUtil.isNotEmpty(userReqDto.getMail()), User::getMail, userReqDto.getMail())
+                .set(StrUtil.isNotEmpty(userReqDto.getRealName()), User::getRealName, userReqDto.getRealName());
+        if (StrUtil.isNotEmpty(userReqDto.getPassword())) {
+            update.set(User::getPassword, PasswordEncoderUtil.encode(userReqDto.getPassword()));
+        }
+        boolean updated = update.eq(User::getUsername, username).update();
         if(!updated){
             throw new ServiceException("用户信息更新错误");
         }

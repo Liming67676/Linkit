@@ -37,7 +37,7 @@ public interface ShortLinkActualRemoteService {
      * 更新短链接
      * @param updateRequest
      */
-    void updateShortLink(LinkUpdateRequestDto updateRequest);
+    Result<Void> updateShortLink(LinkUpdateRequestDto updateRequest);
 
     /**
      * 分页查询短链接

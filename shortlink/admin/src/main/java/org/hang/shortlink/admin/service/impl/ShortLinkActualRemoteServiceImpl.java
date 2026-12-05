@@ -40,7 +40,7 @@ public class ShortLinkActualRemoteServiceImpl implements ShortLinkActualRemoteSe
             log.info("admin create short link remote slow originUrl={}, gid={}, costMs={}",
                     createRequest.getOriginUrl(), createRequest.getGid(), costMs);
         }
-        return result;
+        return result == null ? Result.failure("短链接服务暂时不可用，请稍后重试") : result;
     }
 
     @Override
@@ -49,8 +49,18 @@ public class ShortLinkActualRemoteServiceImpl implements ShortLinkActualRemoteSe
     }
 
     @Override
-    public void updateShortLink(LinkUpdateRequestDto updateRequest) {
-        shortLinkClient.updateLink(updateRequest);
+    public Result<Void> updateShortLink(LinkUpdateRequestDto updateRequest) {
+        Result<Boolean> result = shortLinkClient.updateLink(updateRequest);
+        if (result == null) {
+            return Result.failure("短链接服务暂时不可用，请稍后重试");
+        }
+        if (!result.isSuccess()) {
+            return Result.failure(result.getCode(), result.getMessage());
+        }
+        if (!Boolean.TRUE.equals(result.getData())) {
+            return Result.failure("短链接更新失败");
+        }
+        return Result.success();
     }
 
     @Override

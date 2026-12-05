@@ -150,7 +150,7 @@ const addFormRule = reactive({
   password: [{ validator: validateStrongPassword, trigger: 'blur' }],
   mail: [
     { required: true, message: '请输入邮箱', trigger: 'blur' },
-    { pattern: /^([a-zA-Z]|[0-9])(\w|\-)+@[a-zA-Z0-9]+\.([a-zA-Z]{2,4})$/, message: '请输入正确的邮箱', trigger: 'blur' }
+    { pattern: /^([a-zA-Z]|[0-9])[\w-]+@[a-zA-Z0-9]+\.([a-zA-Z]{2,4})$/, message: '请输入正确的邮箱', trigger: 'blur' }
   ],
   realName: [{ required: true, message: '请输入姓名', trigger: 'blur' }]
 })
@@ -235,7 +235,7 @@ const addUser = (formEl) => {
       loginForm.username = addForm.username
       loginForm.password = ''
     } catch {
-      ElMessage.error('注册失败，请检查网络连接')
+      // 错误提示由 axios 拦截器统一处理
     }
   })
 }
@@ -270,7 +270,7 @@ const login = (formEl) => {
         ElMessage.error(res1?.data?.message || '登录失败')
       }
     } catch {
-      ElMessage.error('登录失败，接口响应较慢或网络异常，请稍后重试')
+      // 错误提示由 axios 拦截器统一处理
     } finally {
       clearLoginTipTimer()
       loading.value = false

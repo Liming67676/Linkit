@@ -1,6 +1,7 @@
 package org.hang.shortlink.project.dto.stats.request;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.NotBlank;
 import lombok.Data;
 import org.springframework.format.annotation.DateTimeFormat;
 
@@ -20,6 +21,7 @@ public class ShortLinkGroupStatsRequestDto implements Serializable {
      * 分组标识
      */
     @Schema(description = "分组标识")
+    @NotBlank(message = "分组标识不能为空")
     private String gid;
 
     /**
