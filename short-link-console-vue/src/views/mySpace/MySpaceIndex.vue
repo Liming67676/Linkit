@@ -1,295 +1,50 @@
 <template>
   <div style="display: flex; height: 100%">
-    <div class="options-box">
-      <!-- 分组标题 -->
-      <div class="option-title">
-        <div class="title-left">
-          <FolderOpened class="el-icon title-icon" />
-          <span>短链分组</span>
-          <span class="group-count">共{{ editableTabs?.length }}组</span>
-        </div>
-        <el-tooltip content="新增分组" placement="right">
-          <div class="add-group-btn" @click="showAddGroup">
-            <Plus class="el-icon" />
-          </div>
-        </el-tooltip>
-      </div>
-      <!-- 分组列表 -->
-      <ul class="sortOptions">
-        <li v-for="(item, index) in editableTabs" :key="item.gid">
-          <div class="item-box" :class="{ selectedItem: selectedIndex === index }"
-            @click="changeSelectIndex(index)">
-            <div class="item-left">
-              <img src="@/assets/svg/移动竖.svg" width="12" class="drag-icon" alt="" />
-              <Link class="el-icon group-icon" />
-              <span class="over-text">{{ item.name }}</span>
-            </div>
-            <div class="item-right">
-              <el-tooltip :show-after="500" content="查看图表" placement="left">
-                <span>
-                  <Histogram v-if="item.shortLinkCount !== 0 && item.shortLinkCount !== null"
-                    class="el-icon action-icon"
-                    @click.stop="chartsVisible({ describe: item.name, gid: item.gid, group: true })" />
-                </span>
-              </el-tooltip>
-              <el-dropdown trigger="click" @command="(cmd) => handleGroupAction(cmd, item)">
-                <MoreFilled class="el-icon action-icon more-btn" />
-                <template #dropdown>
-                  <el-dropdown-menu>
-                    <el-dropdown-item command="edit">
-                      <Edit class="el-icon" />编辑
-                    </el-dropdown-item>
-                    <el-dropdown-item command="delete" divided>
-                      <Remove class="el-icon" />删除分组
-                    </el-dropdown-item>
-                  </el-dropdown-menu>
-                </template>
-              </el-dropdown>
-              <span class="item-count">{{ item.shortLinkCount ?? 0 }}</span>
-            </div>
-          </div>
-        </li>
-      </ul>
-      <!-- 回收站 -->
-      <div class="recycle-section">
-        <div class="recycle-bin-item" :class="{ 'is-active': selectedIndex === -1 }" @click="recycleBin">
-          <div class="recycle-left">
-            <i class="iconfont icon-huishouzhan recycle-icon"></i>
-            <span>回收站</span>
-          </div>
-          <span v-if="recycleBinNums > 0" class="recycle-badge">{{ recycleBinNums }}</span>
-        </div>
-      </div>
-      <!-- 用户信息（页面左下角） -->
-      <div class="user-footer">
-        <div class="user-avatar">
-          {{ userInitial }}
-        </div>
-        <div class="user-info-text">
-          <span class="user-name">{{ userName }}</span>
-          <span class="user-actions">
-            <el-button text size="small" @click="showProfileDrawer">个人信息</el-button>
-            <el-divider direction="vertical" />
-            <el-button text size="small" @click="showLogoutDrawer">退出</el-button>
-          </span>
-        </div>
-      </div>
-    </div>
+    <GroupSidebar
+      :groups="editableTabs"
+      :selected-index="selectedIndex"
+      :recycle-bin-nums="recycleBinNums"
+      :user-name="userName"
+      :user-initial="userInitial"
+      @select="changeSelectIndex"
+      @add-group="showAddGroup"
+      @view-charts="chartsVisible"
+      @group-action="({ cmd, item }) => handleGroupAction(cmd, item)"
+      @recycle="recycleBin"
+      @profile="showProfileDrawer"
+      @logout="showLogoutDrawer"
+      @sort="handleGroupSort"
+    />
     <!-- 主要数据展示区域 -->
     <div class="content-panel">
       <div class="table-card">
-        <!-- 工具栏 -->
-        <div v-if="!isRecycleBin" class="toolbar">
-          <div class="toolbar-left">
-            <div class="quick-url-bar">
-              <div class="quick-url-input-wrap">
-                <el-input
-                  v-model="quickUrl"
-                  placeholder="请输入 http:// 或 https:// 开头的链接，按 Enter 快速创建"
-                  size="default"
-                  @keyup.enter="submitQuickUrl"
-                ></el-input>
-              </div>
-              <el-button type="primary" :loading="quickUrlLoading" @click="submitQuickUrl">
-                <Plus class="el-icon" />创建短链
-              </el-button>
-            </div>
-            <el-button class="btn-secondary" @click="showAddLinkDrawerBatch">
-              <Connection class="el-icon" />批量创建
-            </el-button>
-          </div>
-        </div>
-        <div v-else class="recycle-header">
-          <i class="iconfont icon-huishouzhan recycle-icon"></i>
-          <span class="recycle-title">回收站</span>
-          <span class="recycle-count">共{{ recycleBinNums }}条短链接</span>
-        </div>
-        <!-- 表格 -->
-        <!-- 切换分组时用顶部细进度条代替遮罩：旧数据保持可见可操作，避免"卡住"的观感 -->
+        <LinkToolbar
+          :is-recycle-bin="isRecycleBin"
+          :recycle-bin-nums="recycleBinNums"
+          :quick-url="quickUrl"
+          :quick-url-loading="quickUrlLoading"
+          @update:quick-url="quickUrl = $event"
+          @quick-submit="submitQuickUrl"
+          @batch-create="showAddLinkDrawerBatch"
+        />
         <div class="page-progress" :class="{ active: tableLoading }"></div>
-        <el-table :data="tableData" height="calc(100vh - 280px)" style="width: 100%"
-          :header-cell-style="{ background: '#fafbfc', color: '#606266', fontWeight: 600 }"
-          :default-sort="{ prop: 'createTime', order: 'descending' }"
-          row-key="id" stripe @sort-change="handleSortChange">
-          <template #empty>
-            <div class="empty-state">
-              <Link class="el-icon empty-icon" />
-              <span>暂无链接</span>
-            </div>
-          </template>
-          <el-table-column type="selection" width="40" />
-          <el-table-column
-            prop="createTime"
-            label="短链接信息"
-            min-width="280"
-            :sortable="isRecycleBin ? false : 'custom'"
-            :sort-orders="['descending', 'ascending']"
-          >
-            <template #default="scope">
-              <div class="link-info-cell" :class="{ expired: scope?.row?.validDateType === 1 && !isExpire(scope?.row?.validDate) }">
-                <img :src="getImgUrl(scope.row.favicon)" :key="scope?.row?.id" width="20" height="20" class="favicon" alt=""
-                  referrerpolicy="no-referrer" loading="lazy" @error="onFaviconError" />
-                <div class="link-meta">
-                  <el-tooltip :show-after="500" :content="scope.row.describe">
-                    <span class="link-title">{{ scope.row.describe }}</span>
-                  </el-tooltip>
-                  <div class="link-time">
-                    <span>{{ scope.row.createTime }}</span>
-                    <el-tooltip :show-after="500" v-if="scope?.row?.validDateType === 1 && scope?.row?.validDate" :content="'到期时间：' + scope?.row?.validDate">
-                      <img v-if="isExpire(scope?.row?.validDate)" width="16" src="@/assets/png/沙漏倒计时.png" class="expire-icon" alt="" />
-                      <span v-else class="expired-tag">已失效</span>
-                    </el-tooltip>
-                  </div>
-                </div>
-              </div>
-            </template>
-          </el-table-column>
-          <el-table-column label="短链接网址" min-width="320">
-            <template #default="scope">
-              <div class="url-cell">
-                <div class="url-top">
-                    <el-tooltip content="复制链接" placement="top">
-                      <span>
-                        <CopyDocument class="el-icon copy-btn" @click="copyUrl(normalizeUrl(scope.row.fullShortUrl))" />
-                      </span>
-                    </el-tooltip>
-                  <el-link type="primary" :underline="false" target="_blank"
-                    :disabled="scope?.row?.validDateType === 1 && !isExpire(scope?.row?.validDate)"
-                    :href="normalizeUrl(scope.row.fullShortUrl)" class="short-url">
-                    {{ scope.row.domain + '/' + scope.row.shortUri }}
-                  </el-link>
-                </div>
-                <el-tooltip :show-after="500" :content="scope.row.originUrl">
-                  <span class="origin-url">{{ scope.row.originUrl }}</span>
-                </el-tooltip>
-              </div>
-            </template>
-          </el-table-column>
-          <el-table-column label="操作" width="180">
-            <template #default="scope">
-              <div class="action-cell">
-                <el-tooltip content="查看二维码" placement="top">
-                  <span><i class="iconfont icon-erweima action-btn qr-icon" @click="showQrCode(scope.row)"></i></span>
-                </el-tooltip>
-                <template v-if="selectedIndex !== -1">
-                  <el-tooltip content="查看统计" placement="top">
-                    <span><i class="iconfont icon-tongji action-btn chart-icon" @click="chartsVisible(scope.row)"></i></span>
-                  </el-tooltip>
-                  <el-tooltip content="编辑" placement="top">
-                    <span><i class="iconfont icon-icon action-btn edit-icon" @click="editLink(scope.row)"></i></span>
-                  </el-tooltip>
-                  <el-tooltip content="移入回收站" placement="top">
-                    <span><i class="iconfont icon-shanchu action-btn delete-icon" @click="showDeleteDrawer(scope.row, 'recycle')"></i></span>
-                  </el-tooltip>
-                </template>
-                <template v-else>
-                  <el-tooltip content="恢复" placement="top">
-                    <span>
-                      <i class="iconfont icon-huifu action-btn recover-icon" @click="recoverLink(scope.row)"></i>
-                    </span>
-                  </el-tooltip>
-                  <el-tooltip content="彻底删除" placement="top">
-                    <span><i class="iconfont icon-shanchu action-btn delete-icon" @click="showDeleteDrawer(scope.row, 'permanent')"></i></span>
-                  </el-tooltip>
-                </template>
-              </div>
-            </template>
-          </el-table-column>
-          <el-table-column label="访问次数" width="130" align="center">
-            <template #header>
-              <el-dropdown v-if="!isRecycleBin">
-                <span class="column-header">
-                  访问次数
-                  <CaretBottom class="el-icon" />
-                </span>
-                <template #dropdown>
-                  <el-dropdown-item @click="setSortTag('todayPv', 1)">今日访问次数</el-dropdown-item>
-                  <el-dropdown-item @click="setSortTag('totalPv', 1)">累计访问次数</el-dropdown-item>
-                </template>
-              </el-dropdown>
-              <span v-else class="column-header">访问次数</span>
-            </template>
-            <template #default="scope">
-              <div class="stat-cell">
-                <div class="stat-row today">
-                  <span class="stat-label">今日</span>
-                  <span class="stat-value">{{ scope.row.todayPv }}</span>
-                </div>
-                <div class="stat-row total">
-                  <span class="stat-label">累计</span>
-                  <span class="stat-value">{{ scope.row.totalPv }}</span>
-                </div>
-              </div>
-            </template>
-          </el-table-column>
-          <el-table-column label="访问人数" width="130" align="center">
-            <template #header>
-              <el-dropdown v-if="!isRecycleBin">
-                <span class="column-header">
-                  访问人数
-                  <CaretBottom class="el-icon" />
-                </span>
-                <template #dropdown>
-                  <el-dropdown-item @click="setSortTag('todayUv', 2)">今日访问人数</el-dropdown-item>
-                  <el-dropdown-item @click="setSortTag('totalUv', 2)">累计访问人数</el-dropdown-item>
-                </template>
-              </el-dropdown>
-              <span v-else class="column-header">访问人数</span>
-            </template>
-            <template #default="scope">
-              <div class="stat-cell">
-                <div class="stat-row today">
-                  <span class="stat-label">今日</span>
-                  <span class="stat-value">{{ scope.row.todayUv }}</span>
-                </div>
-                <div class="stat-row total">
-                  <span class="stat-label">累计</span>
-                  <span class="stat-value">{{ scope.row.totalUv }}</span>
-                </div>
-              </div>
-            </template>
-          </el-table-column>
-          <el-table-column label="IP数" width="130" align="center">
-            <template #header>
-              <el-dropdown v-if="!isRecycleBin">
-                <span class="column-header">
-                  IP数
-                  <CaretBottom class="el-icon" />
-                </span>
-                <template #dropdown>
-                  <el-dropdown-item @click="setSortTag('todayUip', 3)">今日IP数</el-dropdown-item>
-                  <el-dropdown-item @click="setSortTag('totalUip', 3)">累计IP数</el-dropdown-item>
-                </template>
-              </el-dropdown>
-              <span v-else class="column-header">IP数</span>
-            </template>
-            <template #default="scope">
-              <div class="stat-cell">
-                <div class="stat-row today">
-                  <span class="stat-label">今日</span>
-                  <span class="stat-value">{{ scope.row.todayUip }}</span>
-                </div>
-                <div class="stat-row total">
-                  <span class="stat-label">累计</span>
-                  <span class="stat-value">{{ scope.row.totalUip }}</span>
-                </div>
-              </div>
-            </template>
-          </el-table-column>
-        </el-table>
-        <!-- 分页 -->
-        <div class="pagination-wrapper">
-          <el-pagination
-            :current-page="pageParams.current"
-            :page-size="pageParams.size"
-            :page-sizes="[10, 15, 20, 30]"
-            layout="total, sizes, prev, pager, next, jumper"
-            :total="totalNums"
-            @size-change="handleSizeChange"
-            @current-change="handleCurrentChange"
-            background
-          ></el-pagination>
-        </div>
+        <LinkTable
+          :data="tableData"
+          :is-recycle-bin="isRecycleBin"
+          :selected-index="selectedIndex"
+          :current="pageParams.current"
+          :size="pageParams.size"
+          :total="totalNums"
+          @sort-change="({ order }) => handleSortChange({ prop: 'createTime', order })"
+          @sort-tag="({ tag }) => setSortTag(tag)"
+          @qr="showQrCode"
+          @charts="chartsVisible"
+          @edit="editLink"
+          @delete="({ row, mode }) => showDeleteDrawer(row, mode)"
+          @recover="recoverLink"
+          @size-change="handleSizeChange"
+          @current-change="handleCurrentChange"
+        />
       </div>
     </div>
     <!-- 弹窗 -->
@@ -632,7 +387,6 @@
 
 <script setup>
 import { ref, reactive, computed, onMounted, getCurrentInstance, watch, nextTick, shallowRef } from 'vue'
-import Sortable from 'sortablejs'
 import { getUsername } from '@/core/auth.js'
 // 统计抽屉里带着 echarts、中国/世界地图、html2canvas（约 1.2MB），改成按需加载：
 // 先把模块取回来，再同步挂载组件，保证挂载后能立刻拿到 ref 调用 isVisible()
@@ -649,14 +403,15 @@ import CreateLinks from './components/createLink/CreateLinks.vue'
 import { getTodayFormatDate, getLastWeekFormatDate } from '@/utils/plugins.js'
 import EditLink from './components/editLink/EditLink.vue'
 import { ElMessage } from 'element-plus'
-import defaultImg from '@/assets/png/短链默认图标.png'
 import { useQrCode } from './composables/useQrCode.js'
 import { useAccountDrawer } from './composables/useAccountDrawer.js'
+import GroupSidebar from './components/layout/GroupSidebar.vue'
+import LinkToolbar from './components/linkTable/LinkToolbar.vue'
+import LinkTable from './components/linkTable/LinkTable.vue'
 
 const nums = ref(0)
 const favicon1 = ref()
 const originUrl1 = ref()
-const orderIndex = ref(0)
 const { proxy } = getCurrentInstance()
 const API = proxy.$API
 // 统计抽屉：chartsComp 存已加载的组件，chartsMounted 控制是否挂载
@@ -799,45 +554,29 @@ const handleGroupAction = (cmd, item) => {
     showGroupDeleteDrawer(item)
   }
 }
-const transformGroupData = (oldIndex, newIndex) => {
+const handleGroupSort = async ({ oldIndex, newIndex }) => {
+  if (selectedIndex.value === oldIndex) {
+    selectedIndex.value = newIndex
+  } else if (oldIndex < newIndex && selectedIndex.value > oldIndex && selectedIndex.value <= newIndex) {
+    selectedIndex.value--
+  } else if (oldIndex > newIndex && selectedIndex.value < oldIndex && selectedIndex.value >= newIndex) {
+    selectedIndex.value++
+  }
   const formData = editableTabs.value
-  const tempData = formData.splice(oldIndex, 1)
-  formData.splice(newIndex, 0, tempData[0])
+  const [moved] = formData.splice(oldIndex, 1)
+  formData.splice(newIndex, 0, moved)
   formData.forEach((item, index) => {
     item.sortOrder = index
   })
-  return formData
-}
-const initSortable = (className) => {
-  const table = document.querySelector('.' + className)
-  Sortable.create(table, {
-    animation: 150,
-    onStart: () => {},
-    onEnd: async ({ oldIndex, newIndex }) => {
-      if (newIndex !== oldIndex) {
-        if (selectedIndex.value === oldIndex) {
-          selectedIndex.value = newIndex
-        } else if (oldIndex < newIndex && selectedIndex.value > oldIndex && selectedIndex.value <= newIndex) {
-          selectedIndex.value--
-        } else if (oldIndex > newIndex && selectedIndex.value < oldIndex && selectedIndex.value >= newIndex) {
-          selectedIndex.value++
-        }
-        const formData = transformGroupData(oldIndex, newIndex)
-        const res = await API.group.sortGroup(formData)
-        if (!res?.data?.success) {
-          ElMessage.error(res?.data?.message)
-        }
-      }
-    }
-  })
+  const res = await API.group.sortGroup(formData)
+  if (!res?.data?.success) {
+    ElMessage.error(res?.data?.message)
+  }
 }
 onMounted(async () => {
   const actualUsername = getUsername()
   userName.value = actualUsername
   userInitial.value = actualUsername?.charAt(0)?.toUpperCase() || 'U'
-  nextTick(() => {
-    initSortable('sortOptions')
-  })
   // 首屏渲染完成后预取统计抽屉的 chunk，首次点击“查看统计”不用干等下载
   setTimeout(() => {
     loadChartsInfo().catch(() => {})
@@ -868,8 +607,7 @@ watch(
   }
 )
 // 表头下拉切换排序字段：必须回到第一页，且固定按降序（访问多的在前）
-const setSortTag = (tag, idx) => {
-  orderIndex.value = idx
+const setSortTag = (tag) => {
   pageParams.current = 1
   pageParams.orderType = 'desc'
   pageParams.orderTag = tag
@@ -1234,34 +972,6 @@ const onBatchLinkCancel = () => {
   isAddLinkDrawerBatch.value = false
   createLink2Ref.value?.initFormData()
 }
-const getImgUrl = (url) => {
-  return url ?? defaultImg
-}
-// 站点 favicon 多来自第三方 CDN，常因防盗链返回 403（如腾讯 gtimg），
-// 加载失败时回落到本地默认图标，避免列表里出现破图
-const onFaviconError = (e) => {
-  const img = e.target
-  if (!img || img.dataset.fallback) return
-  img.dataset.fallback = '1'
-  img.src = defaultImg
-}
-const isExpire = (time) => {
-  return new Date().getTime() < new Date(time).getTime()
-}
-let timer = ''
-const copyUrl = (url) => {
-  clearTimeout(timer)
-  let eInput = document.createElement('input')
-  eInput.value = url
-  document.body.appendChild(eInput)
-  eInput.select()
-  let copyText = document.execCommand('Copy')
-  eInput.style.display = 'none'
-  if (copyText) {
-    ElMessage.success('链接复制成功!')
-  }
-}
-
 const normalizeUrl = (url) => {
   return url?.startsWith('http://') || url?.startsWith('https://') ? url : `https://${url}`
 }
@@ -1362,315 +1072,6 @@ $shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.06);
 $shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
 $shadow-hover: 0 6px 20px rgba(0, 0, 0, 0.1);
 
-// 左侧栏 - 卡片式
-.options-box {
-  display: flex;
-  flex-direction: column;
-  width: 240px;
-  height: 100%;
-  background: $sidebar-bg;
-  border-right: 1px solid $border-color;
-  position: relative;
-  overflow: hidden;
-}
-
-.option-title {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  height: 60px;
-  padding: 0 18px;
-  border-bottom: 1px solid $border-color;
-  flex-shrink: 0;
-
-  .title-left {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
-
-  .title-icon {
-    font-size: 20px;
-    color: $primary;
-  }
-
-  span {
-    font-size: 16px;
-    font-weight: 600;
-    color: $text-primary;
-  }
-
-  .group-count {
-    font-size: 12px;
-    font-weight: 400;
-    color: $text-muted;
-    margin-left: 6px;
-    background: #f2f4f8;
-    padding: 2px 8px;
-    border-radius: 10px;
-  }
-
-  .add-group-btn {
-    width: 30px;
-    height: 30px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 8px;
-    cursor: pointer;
-    color: $text-muted;
-    transition: all 0.2s;
-
-    &:hover {
-      background: $primary-bg;
-      color: $primary;
-    }
-  }
-}
-
-.sortOptions {
-  flex: 1;
-  overflow-y: auto;
-  overflow-x: hidden;
-  padding: 10px 10px;
-  margin: 0;
-  list-style: none;
-
-  li {
-    padding: 0;
-    margin-bottom: 2px;
-  }
-}
-
-.item-box {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  height: 44px;
-  padding: 0 12px;
-  border-radius: 10px;
-  cursor: pointer;
-  transition: all 0.2s;
-  position: relative;
-
-  &:hover {
-    background: #f5f7fa;
-
-    .action-icon {
-      opacity: 1;
-    }
-
-    .item-count {
-      opacity: 0;
-    }
-  }
-
-  &.selectedItem {
-    background: $primary-bg;
-    color: $primary;
-    box-shadow: inset 3px 0 0 $primary;
-
-    .item-left span {
-      color: $primary;
-      font-weight: 600;
-    }
-
-    .group-icon {
-      color: $primary;
-    }
-
-    .item-count {
-      color: $primary;
-      font-weight: 600;
-    }
-  }
-}
-
-.item-left {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-  flex: 1;
-
-  .drag-icon {
-    flex-shrink: 0;
-    opacity: 0.3;
-  }
-
-  .group-icon {
-    font-size: 17px;
-    color: $text-muted;
-    flex-shrink: 0;
-  }
-
-  .over-text {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-size: 14px;
-    color: $text-primary;
-  }
-}
-
-.item-right {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  flex-shrink: 0;
-}
-
-.action-icon {
-  font-size: 16px;
-  color: $text-muted;
-  opacity: 0;
-  transition: all 0.2s;
-  cursor: pointer;
-  padding: 3px;
-  border-radius: 6px;
-
-  &:hover {
-    color: $primary;
-    background: rgba(52, 100, 224, 0.1);
-  }
-}
-
-.more-btn {
-  opacity: 0;
-}
-
-.item-count {
-  font-size: 12px;
-  color: $text-muted;
-  min-width: 22px;
-  text-align: right;
-  font-weight: 500;
-  transition: opacity 0.2s;
-}
-
-// 回收站 - 卡片式
-.recycle-section {
-  flex-shrink: 0;
-  padding: 8px 10px 6px;
-  border-top: 1px solid $border-color;
-}
-
-.recycle-bin-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  height: 42px;
-  padding: 0 12px;
-  border-radius: 10px;
-  cursor: pointer;
-  transition: all 0.2s;
-  color: $text-secondary;
-  font-size: 14px;
-
-  &:hover {
-    background: #f5f7fa;
-    color: $primary;
-  }
-
-  &.is-active {
-    background: $primary-bg;
-    color: $primary;
-    font-weight: 600;
-    box-shadow: inset 3px 0 0 $primary;
-
-    .recycle-icon {
-      color: $primary;
-    }
-  }
-
-  .recycle-left {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-
-    .recycle-icon {
-      font-size: 17px;
-      color: $text-muted;
-    }
-  }
-
-  .recycle-badge {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 22px;
-    height: 22px;
-    padding: 0 7px;
-    background: #f0f2f5;
-    border-radius: 11px;
-    font-size: 11px;
-    font-weight: 600;
-    color: $text-muted;
-  }
-
-  &.is-active .recycle-badge {
-    background: #dce3f8;
-    color: $primary;
-  }
-}
-
-// 用户信息页脚
-.user-footer {
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 14px 16px;
-  border-top: 1px solid $border-color;
-  background: #fafbfc;
-
-  .user-avatar {
-    width: 38px;
-    height: 38px;
-    border-radius: 50%;
-    background: linear-gradient(135deg, $primary 0%, $primary-light 100%);
-    color: #fff;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 15px;
-    font-weight: 700;
-    flex-shrink: 0;
-    box-shadow: 0 2px 8px rgba(52, 100, 224, 0.3);
-  }
-
-  .user-info-text {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-    flex: 1;
-
-    .user-name {
-      font-size: 14px;
-      font-weight: 600;
-      color: $text-primary;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    .user-actions {
-      display: flex;
-      align-items: center;
-      margin-top: 2px;
-
-      :deep(.el-button) {
-        font-size: 12px;
-        color: $text-muted;
-
-        &:hover {
-          color: $primary;
-        }
-      }
-    }
-  }
-}
-
 // 内容面板
 .content-panel {
   flex: 1;
@@ -1689,234 +1090,6 @@ $shadow-hover: 0 6px 20px rgba(0, 0, 0, 0.1);
   border-radius: 14px;
   box-shadow: $shadow;
   overflow: hidden;
-}
-
-.toolbar {
-  padding: 20px 24px;
-  border-bottom: 1px solid $border-color;
-  background: $card-bg;
-
-  .toolbar-left {
-    display: flex;
-    gap: 12px;
-    align-items: center;
-    flex-wrap: wrap;
-  }
-
-  .quick-url-bar {
-     display: flex;
-     gap: 10px;
-     flex: 1;
-     min-width: 420px;
- 
-     .quick-url-input-wrap {
-       flex: 1;
-       position: relative;
- 
-       .el-input {
-          width: 100%;
-
-          :deep(.el-input__wrapper) {
-            border-radius: 10px;
-            box-shadow: 0 0 0 1px $border-color inset;
-            transition: box-shadow 0.2s;
-
-            &:hover {
-              box-shadow: 0 0 0 1px $primary inset;
-            }
-          }
-
-          :deep(.el-input__inner) {
-            &::placeholder {
-              color: $text-muted;
-            }
-          }
-        }
-     }
- 
-     .el-button {
-       flex-shrink: 0;
-       border-radius: 10px;
-       height: 40px;
-       padding: 0 22px;
-       font-weight: 500;
-
-       &:active {
-         transform: scale(0.97);
-       }
-     }
-   }
-}
-
-.btn-primary {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 36px;
-  padding: 0 20px;
-  border-radius: 10px;
-  font-weight: 500;
-}
-
-.btn-secondary {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 36px;
-  padding: 0 20px;
-  border-radius: 10px;
-  font-weight: 500;
-  border: 1px solid $border-color;
-
-  &:hover {
-    border-color: $primary;
-    color: $primary;
-  }
-}
-
-// 回收站头部
-.recycle-header {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  height: 60px;
-  padding: 0 24px;
-  border-bottom: 1px solid $border-color;
-
-  .recycle-icon {
-    font-size: 22px;
-    color: $text-muted;
-  }
-
-  .recycle-title {
-    font-size: 17px;
-    font-weight: 600;
-    color: $text-primary;
-  }
-
-  .recycle-count {
-    font-size: 13px;
-    color: $text-muted;
-    margin-left: 4px;
-  }
-}
-
-// 列头
-.column-header {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  cursor: pointer;
-  font-size: 13px;
-  color: $text-secondary;
-  user-select: none;
-}
-
-// 表格单元格
-.link-info-cell {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-
-  &.expired {
-    opacity: 0.6;
-  }
-
-  .favicon {
-    border-radius: 6px;
-    flex-shrink: 0;
-    width: 24px;
-    height: 24px;
-  }
-
-  .link-meta {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-
-    .link-title {
-      font-size: 14px;
-      font-weight: 500;
-      color: $text-primary;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    .link-time {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      margin-top: 3px;
-
-      span {
-        font-size: 12px;
-        color: $text-muted;
-      }
-
-      .expire-icon {
-        flex-shrink: 0;
-      }
-
-      .expired-tag {
-        font-size: 11px;
-        color: #f56c6c;
-        background: #fef0f0;
-        padding: 1px 8px;
-        border-radius: 4px;
-        line-height: 18px;
-      }
-    }
-  }
-}
-
-.url-cell {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-
-  .url-top {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-
-    .copy-btn {
-      flex-shrink: 0;
-      font-size: 18px;
-      color: $text-muted;
-      cursor: pointer;
-      transition: all 0.2s;
-      padding: 5px;
-      border-radius: 6px;
-
-      &:hover {
-        color: #fff;
-        background: $primary;
-        box-shadow: 0 3px 10px rgba(52, 100, 224, 0.4);
-      }
-    }
-  }
-
-  .short-url {
-    font-size: 13px;
-    font-weight: 500;
-  }
-
-  .origin-url {
-    font-size: 12px;
-    color: $text-muted;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    max-width: 280px;
-    padding-left: 24px;
-  }
-}
-
-.action-cell {
-  display: flex;
-  align-items: center;
-  gap: 6px;
 }
 
 // 个人信息卡片
@@ -1995,129 +1168,6 @@ $shadow-hover: 0 6px 20px rgba(0, 0, 0, 0.1);
   }
 }
 
-.action-btn {
-  font-size: 20px;
-  cursor: pointer;
-  transition: all 0.2s;
-  padding: 6px;
-  border-radius: 8px;
-
-  &:hover {
-    background: #f0f2f5;
-    transform: translateY(-1px);
-  }
-}
-
-.action-btn.chart-icon {
-  color: #6366f1;
-
-  &:hover {
-    color: #4f46e5;
-    background: #eef2ff;
-  }
-}
-
-.action-btn.edit-icon {
-  color: #0ea5e9;
-
-  &:hover {
-    color: #0284c7;
-    background: #ecfeff;
-  }
-}
-
-.action-btn.delete-icon {
-  color: #94a3b8;
-
-  &:hover {
-    color: #ef4444;
-    background: #fef2f2;
-  }
-}
-
-.action-btn.recover-icon {
-  color: #10b981;
-
-  &:hover {
-    color: #059669;
-    background: #ecfdf5;
-  }
-}
-
-.action-btn.qr-icon {
-  color: #10b981;
-
-  &:hover {
-    color: #059669;
-    background: #ecfdf5;
-  }
-}
-
-.stat-cell {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-
-  .stat-row {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-
-    .stat-label {
-      font-size: 12px;
-      color: $text-muted;
-    }
-
-    .stat-value {
-      font-size: 14px;
-      font-weight: 600;
-      color: $text-primary;
-      font-variant-numeric: tabular-nums;
-    }
-  }
-}
-
-.pagination-wrapper {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 16px 24px;
-  border-top: 1px solid $border-color;
-  flex-shrink: 0;
-  background: $card-bg;
-
-  :deep(.el-pagination) {
-    font-weight: 400;
-  }
-
-  :deep(.el-pagination button) {
-    border-radius: 6px;
-  }
-
-  :deep(.el-pager li) {
-    border-radius: 6px;
-    margin: 0 2px;
-    font-weight: 500;
-    min-width: 32px;
-    height: 32px;
-    line-height: 32px;
-
-    &.is-active {
-      background: $primary;
-      color: #fff;
-    }
-
-    &:hover:not(.is-active) {
-      color: $primary;
-    }
-  }
-
-  :deep(.el-pagination .el-input__wrapper) {
-    border-radius: 6px;
-  }
-}
-
 // 空状态
 // 切换分组时的细进度条：不遮挡内容，切换不再有"卡住"感
 .page-progress {
@@ -2151,25 +1201,6 @@ $shadow-hover: 0 6px 20px rgba(0, 0, 0, 0.1);
   }
   100% {
     left: 100%;
-  }
-}
-
-.empty-state {
-  height: 40vh;  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 16px;
-  color: $text-muted;
-
-  .empty-icon {
-    font-size: 56px;
-    opacity: 0.25;
-  }
-
-  span {
-    font-size: 15px;
-    color: $text-muted;
   }
 }
 
@@ -2332,70 +1363,6 @@ $shadow-hover: 0 6px 20px rgba(0, 0, 0, 0.1);
 :deep(.el-popper.is-light) {
   border-radius: 10px;
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
-}
-
-// 表格内部样式优化
-:deep(.el-table) {
-  --el-table-border-color: transparent;
-  --el-table-header-bg-color: #f8f9fc;
-
-  th.el-table__cell {
-    background: #f8f9fc !important;
-    border-bottom: 1px solid $border-color;
-  }
-
-  td.el-table__cell {
-    border-bottom: 1px solid #f0f1f3;
-  }
-
-  .el-table__body tr:hover > td.el-table__cell {
-    background: #f8f9fc;
-  }
-
-  .el-table__body tr.el-table__row--striped td.el-table__cell {
-    background: #fafbfc;
-  }
-
-  .el-table__body tr.el-table__row--striped:hover td.el-table__cell {
-    background: #f5f7fa;
-  }
-}
-
-// 滚动条
-.sortOptions::-webkit-scrollbar {
-  width: 4px;
-}
-
-.sortOptions::-webkit-scrollbar-thumb {
-  background: #d9d9d9;
-  border-radius: 4px;
-}
-
-.sortOptions::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-:deep(.el-table__body-wrapper::-webkit-scrollbar) {
-  width: 6px;
-  height: 6px;
-}
-
-:deep(.el-table__body-wrapper::-webkit-scrollbar-thumb) {
-  background: #d9d9d9;
-  border-radius: 4px;
-}
-
-:deep(.el-table__body-wrapper::-webkit-scrollbar-track) {
-  background: transparent;
-}
-
-:deep(.el-table__body-wrapper::-webkit-scrollbar-thumb:hover) {
-  background: #bfbfbf;
-}
-
-// 选择框样式
-:deep(.el-checkbox__inner) {
-  border-radius: 4px;
 }
 
 // 表格内二维码组件
