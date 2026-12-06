@@ -1,13 +1,6 @@
-# Git metadata backups
-.git-backups/
-
 # Deployment artifacts and private server assets
-short-link部署/
 ssh.txt
 **/ssh.txt
-项目技术/
-论文/
-.workbuddy/
 
 # Local quality reports
 CODE_QUALITY_FIX_REPORT.md
