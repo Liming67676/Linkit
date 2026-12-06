@@ -34,9 +34,7 @@ const router = createRouter({
         },
         {
           path: 'account',
-          name: 'Mine',
-          component: () => import('@/views/mine/MineIndex.vue'),
-          meta: { title: '个人中心' }
+          redirect: '/home/space'
         }
       ]
     }

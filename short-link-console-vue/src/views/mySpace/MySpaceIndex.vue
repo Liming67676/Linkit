@@ -30,6 +30,7 @@
         <div class="page-progress" :class="{ active: tableLoading }"></div>
         <LinkTable
           :data="tableData"
+          :loading="tableLoading"
           :is-recycle-bin="isRecycleBin"
           :selected-index="selectedIndex"
           :current="pageParams.current"
@@ -753,6 +754,9 @@ const queryRecycleBinPage = async () => {
 const recycleBin = () => {
   // 记住分组视图的分页条数，切回来时还原（回收站固定用 15）
   normalPageSize = pageParams.size
+  tableData.value = []
+  totalNums.value = 0
+  recycleBinNums.value = 0
   isRecycleBin.value = true
   selectedIndex.value = -1
   pageParams.current = 1
@@ -770,6 +774,8 @@ const changeSelectIndex = (index) => {
   // 切分组必须回到第一页，否则会带着上一个分组的页码去查
   pageParams.current = 1
   if (fromRecycleBin) {
+    tableData.value = []
+    totalNums.value = 0
     pageParams.size = normalPageSize
   }
   if (!pageParams.orderTag) {

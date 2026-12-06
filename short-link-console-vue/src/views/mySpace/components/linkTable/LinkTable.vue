@@ -1,5 +1,6 @@
 <template>
   <el-table
+    v-loading="loading"
     :data="data"
     height="calc(100vh - 280px)"
     style="width: 100%"
@@ -19,7 +20,7 @@
     <el-table-column
       prop="createTime"
       label="短链接信息"
-      min-width="280"
+      min-width="240"
       :sortable="isRecycleBin ? false : 'custom'"
       :sort-orders="['descending', 'ascending']"
     >
@@ -55,7 +56,7 @@
         </div>
       </template>
     </el-table-column>
-    <el-table-column label="短链接网址" min-width="320">
+    <el-table-column label="短链接网址" min-width="280">
       <template #default="scope">
         <div class="url-cell">
           <div class="url-top">
@@ -81,7 +82,7 @@
         </div>
       </template>
     </el-table-column>
-    <el-table-column label="操作" width="180">
+    <el-table-column label="操作" width="176" fixed="right">
       <template #default="scope">
         <div class="action-cell">
           <el-tooltip content="查看二维码" placement="top">
@@ -111,7 +112,7 @@
         </div>
       </template>
     </el-table-column>
-    <el-table-column label="访问次数" width="130" align="center">
+    <el-table-column label="访问次数" width="112" align="center">
       <template #header>
         <el-dropdown v-if="!isRecycleBin">
           <span class="column-header">
@@ -138,7 +139,7 @@
         </div>
       </template>
     </el-table-column>
-    <el-table-column label="访问人数" width="130" align="center">
+    <el-table-column label="访问人数" width="112" align="center">
       <template #header>
         <el-dropdown v-if="!isRecycleBin">
           <span class="column-header">
@@ -165,7 +166,7 @@
         </div>
       </template>
     </el-table-column>
-    <el-table-column label="IP数" width="130" align="center">
+    <el-table-column label="IP数" width="112" align="center">
       <template #header>
         <el-dropdown v-if="!isRecycleBin">
           <span class="column-header">
@@ -216,6 +217,7 @@ const props = defineProps({
     type: Array,
     default: () => []
   },
+  loading: Boolean,
   isRecycleBin: Boolean,
   selectedIndex: {
     type: Number,
