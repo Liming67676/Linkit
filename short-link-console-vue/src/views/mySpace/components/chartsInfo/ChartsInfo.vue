@@ -69,16 +69,10 @@
           <el-tab-pane name="访问数据" label="访问数据" />
           <el-tab-pane name="历史记录" label="历史记录" />
         </el-tabs>
-        <el-date-picker
-          v-model="dateValue"
-          type="daterange"
-          range-separator="至"
-          start-placeholder="开始时间"
-          end-placeholder="结束时间"
-          value-format="YYYY-MM-DD"
-          :shortcuts="shortcuts"
-          size="small"
-        />
+        <SingleMonthRangePicker v-model="dateValue" />
+        <el-tooltip placement="top" content="新老访客、IP TOP、访问记录等明细数据仅支持查询最近30天">
+          <span style="margin-left: 8px; color: #86909c; font-size: 12px; cursor: help">明细仅支持近30天</span>
+        </el-tooltip>
       </div>
 
       <div class="stats-content-area">
@@ -239,6 +233,7 @@ import ProgressLine from './ProgressLine.vue'
 import StatsOverview from './StatsOverview.vue'
 import TrendChartCard from './TrendChartCard.vue'
 import RegionMapCard from './RegionMapCard.vue'
+import SingleMonthRangePicker from './SingleMonthRangePicker.vue'
 import PieStatCard from './PieStatCard.vue'
 import AccessRecordTable from './AccessRecordTable.vue'
 import defaultImg from '@/assets/png/短链默认图标.png'
@@ -260,43 +255,7 @@ const props = defineProps({
 
 const emit = defineEmits(['changeTime', 'changePage', 'loadAccessRecords'])
 
-const shortcuts = [
-  {
-    text: '今天',
-    value: () => {
-      const end = new Date()
-      const start = new Date()
-      start.setTime(start.getTime())
-      return [start, end]
-    }
-  },
-  {
-    text: '昨天',
-    value: () => {
-      const start = new Date()
-      start.setTime(start.getTime() - 3600 * 1000 * 24)
-      return [start, start]
-    }
-  },
-  {
-    text: '近七天',
-    value: () => {
-      const end = new Date()
-      const start = new Date()
-      start.setTime(start.getTime() - 3600 * 1000 * 24 * 7)
-      return [start, end]
-    }
-  },
-  {
-    text: '近三十天',
-    value: () => {
-      const end = new Date()
-      const start = new Date()
-      start.setTime(start.getTime() - 3600 * 1000 * 24 * 30)
-      return [start, end]
-    }
-  }
-]
+// 日期范围由 SingleMonthRangePicker 负责（单月范围 + 快捷项，已内置近30天限制）
 
 const getImgUrl = (url) => url ?? defaultImg
 const onFaviconError = (event) => {
@@ -308,7 +267,7 @@ const onFaviconError = (event) => {
 
 const showPane = ref('访问数据')
 const drawerVisible = ref(false)
-const dateValue = ref([getLastWeekFormatDate(), getTodayFormatDate()])
+const dateValue = ref([getLastWeekFormatDate().slice(0, 10), getTodayFormatDate().slice(0, 10)])
 
 watch(
   () => dateValue.value,
@@ -369,7 +328,7 @@ const handleClose = () => {
   dateValue.value = null
   drawerVisible.value = false
   showPane.value = '访问数据'
-  dateValue.value = [getLastWeekFormatDate(), getTodayFormatDate()]
+  dateValue.value = [getLastWeekFormatDate().slice(0, 10), getTodayFormatDate().slice(0, 10)]
 }
 const isVisible = () => {
   drawerVisible.value = true

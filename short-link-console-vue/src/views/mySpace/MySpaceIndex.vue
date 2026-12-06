@@ -459,6 +459,33 @@ const initStatsFormData = () => {
   statsFormData.current = 1
   statsFormData.size = 10
 }
+// 访问明细类数据（新老访客 / IP TOP / 访问记录）后端仅支持最近30天；
+// 超范围时后端是“吞掉异常返回空卡片”，前端感知不到，所以在请求前主动收敛并提示
+const STATS_LOG_MAX_DAYS = 30
+const fmtDate = (d) => {
+  const p = (n) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
+}
+const clampStatsRange = () => {
+  const min = new Date()
+  min.setHours(0, 0, 0, 0)
+  min.setDate(min.getDate() - (STATS_LOG_MAX_DAYS - 1))
+  const s = new Date(String(statsFormData.startDate).replace(' ', 'T'))
+  if (!isNaN(s.getTime()) && s.getTime() < min.getTime()) {
+    statsFormData.startDate = `${fmtDate(min)} 00:00:00`
+    ElMessage.warning(`访问明细数据仅支持查询最近 ${STATS_LOG_MAX_DAYS} 天，已自动调整为从 ${fmtDate(min)} 起`)
+    return true
+  }
+  return false
+}
+const applyStatsResult = (res) => {
+  if (res?.data && res.data.success === false) {
+    ElMessage.error(res.data.message || '统计数据加载失败')
+    chartsInfo.value = null
+    return
+  }
+  chartsInfo.value = res?.data?.data
+}
 const visitLink = {
   fullShortUrl: '',
   gid: '',
@@ -492,13 +519,14 @@ const chartsVisible = async (rowInfo, dateList) => {
     statsFormData.startDate = dateList?.[0] + ' 00:00:00'
     statsFormData.endDate = dateList?.[1] + ' 23:59:59'
   }
+  clampStatsRange()
   let res = null
   if (group) {
     res = await API.group.queryGroupStats({ startDate: statsFormData.startDate, endDate: statsFormData.endDate, gid })
   } else {
     res = await API.smallLinkPage.queryLinkStats({ startDate: statsFormData.startDate, endDate: statsFormData.endDate, fullShortUrl, gid, enableStatus })
   }
-  chartsInfo.value = res?.data?.data
+  applyStatsResult(res)
 }
 const changeTimeData = async (rowInfo, dateList) => {
   const { fullShortUrl, gid, enableStatus } = rowInfo
@@ -508,13 +536,14 @@ const changeTimeData = async (rowInfo, dateList) => {
     statsFormData.startDate = dateList?.[0] + ' 00:00:00'
     statsFormData.endDate = dateList?.[1] + ' 23:59:59'
   }
+  clampStatsRange()
   let res = null
   if (isGroup.value) {
     res = await API.group.queryGroupStats({ startDate: statsFormData.startDate, endDate: statsFormData.endDate, gid })
   } else {
     res = await API.smallLinkPage.queryLinkStats({ startDate: statsFormData.startDate, endDate: statsFormData.endDate, fullShortUrl, gid, enableStatus })
   }
-  chartsInfo.value = res?.data?.data
+  applyStatsResult(res)
 }
 const changeTime = (dateList) => {
   changeTimeData(visitLink, dateList)
@@ -523,6 +552,7 @@ const changePage = async (page) => {
   const { current, size } = page
   statsFormData.current = current ?? 1
   statsFormData.size = size ?? 10
+  clampStatsRange()
   let tableRes = null
   if (isGroup.value) {
     tableRes = await API.group.queryGroupTable({ gid: tableGid.value, ...statsFormData })
@@ -536,6 +566,7 @@ const changePage = async (page) => {
   tableInfo.value = tableRes
 }
 const loadAccessRecords = async () => {
+  clampStatsRange()
   if (isGroup.value) {
     const res = await API.group.queryGroupTable({ gid: tableGid.value, ...statsFormData })
     tableInfo.value = res

@@ -86,7 +86,9 @@ public class RecycleBinServiceImpl extends ServiceImpl<RecycleBinMapper, Link> i
         if(!updated){
             throw new ServiceException("恢复回收站失败");
         }
-        deleteGroupCountCache(requestParam.getGid());
+        // 修复：恢复后必须同时清掉该短链的跳转缓存（short-link:full-short-url:{url}）。
+        // 否则“在回收站期间访问过”会写入值为 null 的负缓存，恢复后仍读 null → 最长约5分钟内依旧不可访问。
+        deleteLinkCache(requestParam.getFullShortUrl(), requestParam.getGid());
 
     }
 
