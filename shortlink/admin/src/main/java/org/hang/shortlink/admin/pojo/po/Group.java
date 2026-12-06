@@ -32,6 +32,7 @@ public class Group implements Serializable {
      */
     @Schema(description = "分组ID")
     @TableId(value = "id", type = IdType.ASSIGN_ID)
+    @JsonFormat(shape = JsonFormat.Shape.STRING)
     private Long id;
 
     /**

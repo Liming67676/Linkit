@@ -1,6 +1,7 @@
 package org.hang.shortlink.project.dto.recycle.reseponse;
 
 
+import com.fasterxml.jackson.annotation.JsonFormat;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -27,6 +28,7 @@ public class RecycleBinLinkPageResponseDto implements Serializable {
      * ID
      */
     @Schema(description = "ID")
+    @JsonFormat(shape = JsonFormat.Shape.STRING)
     private Long id;
 
     /**

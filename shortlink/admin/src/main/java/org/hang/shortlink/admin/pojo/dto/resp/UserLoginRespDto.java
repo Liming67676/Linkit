@@ -1,5 +1,6 @@
 package org.hang.shortlink.admin.pojo.dto.resp;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -22,6 +23,7 @@ public class UserLoginRespDto implements Serializable {
     private static final long serialVersionUID = 1L;
 
     @Schema(description = "用户ID")
+    @JsonFormat(shape = JsonFormat.Shape.STRING)
     private Long id;
 
 //    private String username;

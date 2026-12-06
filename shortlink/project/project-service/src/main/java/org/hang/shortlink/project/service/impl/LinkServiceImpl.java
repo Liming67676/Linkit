@@ -6,7 +6,6 @@ import cn.hutool.core.util.StrUtil;
 import cn.hutool.crypto.SecureUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
-import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import jakarta.servlet.http.HttpServletRequest;
@@ -1097,7 +1096,6 @@ public class LinkServiceImpl extends ServiceImpl<LinkMapper, Link> implements IL
                 String fullShortUrl = domain + "/" + shortUri;
 
                 Link link = Link.builder()
-                        .id(IdWorker.getId())
                         .domain(domain)
                         .shortUri(shortUri)
                         .fullShortUrl(fullShortUrl)
