@@ -18,7 +18,13 @@
         </div>
       </template>
     </el-table-column>
-    <el-table-column v-if="!isGroup" prop="uvType" label="访客类型" width="100" />
+    <el-table-column v-if="!isGroup" label="访客类型" width="110" align="center">
+      <template #default="scope">
+        <span class="visitor-tag" :class="scope.row.uvType === 'newUser' ? 'is-new' : 'is-old'">
+          {{ scope.row.uvType === 'newUser' ? '新访客' : '老访客' }}
+        </span>
+      </template>
+    </el-table-column>
   </el-table>
   <div class="record-footer">
     <el-pagination
@@ -109,6 +115,28 @@ defineExpose({
 .device-icons {
   display: flex;
   gap: 4px;
+}
+
+.visitor-tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 54px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 11px;
+  font-size: 12px;
+  line-height: 1;
+
+  &.is-new {
+    color: #3464e0;
+    background: #eef2ff;
+  }
+
+  &.is-old {
+    color: #6b7280;
+    background: #f2f4f8;
+  }
 }
 
 .record-footer {

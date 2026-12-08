@@ -6,9 +6,9 @@
           :rows="4"
           v-model="formData.originUrls"
           type="textarea"
-          placeholder="请输入http://或https://开头的链接或应用跳转链接，一行一个，最多100行"
+          placeholder="输入链接，一行一个，最多 100 行"
         />
-        <span style="font-size: 12px">{{ originUrlRows + '/' + maxDescribeRows }}</span>
+        <span class="row-counter">{{ originUrlRows }}/{{ maxOriginUrlRows }}</span>
       </el-form-item>
       <el-form-item label="描述信息" prop="describes">
         <el-input
@@ -16,9 +16,9 @@
           :rows="4"
           v-model="formData.describes"
           type="textarea"
-          placeholder="请输入描述信息，一行一个，描述信息行数请与链接行数相等"
+          placeholder="输入描述，数量需与链接一致"
         />
-        <span style="font-size: 12px">{{ describeRows + '/' + maxDescribeRows }}</span>
+        <span class="row-counter">{{ describeRows }}/{{ maxDescribeRows }}</span>
       </el-form-item>
       <el-form-item label="短链分组" prop="gid">
         <el-select v-model="formData.gid" placeholder="请选择">
@@ -326,6 +326,15 @@ defineExpose({
 </script>
 
 <style lang="less" scoped>
+.row-counter {
+  display: block;
+  width: 100%;
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 18px;
+  color: #6b7280;
+}
+
 .alert {
   color: rgb(231, 166, 67);
   font-size: 12px;

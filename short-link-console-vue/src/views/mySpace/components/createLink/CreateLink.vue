@@ -5,15 +5,16 @@
         <el-input
           v-if="isSingle"
           v-model="formData.originUrl"
-          placeholder="请输入http://或https://开头的链接或应用跳转链接"
+          placeholder="请输入 http:// 或 https:// 开头的链接"
         ></el-input>
         <el-input
           v-else
           :rows="4"
           v-model="formData.originUrl"
           type="textarea"
-          placeholder="请输入http://或https://开头的链接或应用跳转链接，一行一个，最多100行"
+          placeholder="输入链接，一行一个，最多 100 行"
         />
+        <span v-if="!isSingle" class="create-count">{{ '将创建' + originUrlRows + '条短链' }}</span>
       </el-form-item>
       <el-form-item label="描述信息" prop="describe">
         <el-input
@@ -23,9 +24,8 @@
           :rows="4"
           v-model="formData.describe"
           type="textarea"
-          placeholder="请输入描述信息"
+          :placeholder="isSingle ? '请输入描述信息' : '输入描述，数量需与链接一致'"
         />
-        <span style="font-size: 12px">{{ '将创建' + describeRows + '条短链' }}</span>
       </el-form-item>
 
       <el-form-item label="短链分组" prop="gid">
@@ -361,6 +361,15 @@ defineExpose({
 </script>
 
 <style lang="less" scoped>
+.create-count {
+  display: block;
+  width: 100%;
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 20px;
+  color: #6b7280;
+}
+
 .alert {
   color: rgb(231, 166, 67);
   font-size: 12px;

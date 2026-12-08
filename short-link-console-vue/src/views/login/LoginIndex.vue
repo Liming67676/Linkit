@@ -82,7 +82,7 @@
       <div class="brand-panel">
         <div class="brand-content">
           <div class="brand-icon">
-            <Link class="el-icon" />
+            <img src="/favicon.svg" alt="" />
           </div>
           <h3 class="brand-title">SaaS 短链接平台</h3>
           <p class="brand-desc">
@@ -476,16 +476,15 @@ onMounted(() => {
 .brand-icon {
   width: 64px;
   height: 64px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.12);
   display: flex;
   align-items: center;
   justify-content: center;
   margin-bottom: 20px;
 
-  .el-icon {
-    font-size: 32px;
-    color: #fff;
+  img {
+    display: block;
+    width: 100%;
+    height: 100%;
   }
 }
 

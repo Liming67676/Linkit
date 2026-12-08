@@ -351,6 +351,7 @@
                 <el-input
                   v-model="editProfileForm.password"
                   type="password"
+                  autocomplete="new-password"
                   placeholder="如需修改密码，请输入新密码"
                   show-password
                 />
