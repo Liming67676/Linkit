@@ -4,7 +4,7 @@
       <el-header height="56px" style="padding: 0">
         <div class="header">
           <div @click="toMySpace" class="logo">
-            <span class="logo-icon">S</span>
+            <img class="logo-icon" src="/favicon.svg" width="32" height="32" alt="" />
             SaaS短链接
           </div>
         </div>
@@ -63,16 +63,10 @@ onMounted(async () => {
   transition: opacity 0.2s;
 
   .logo-icon {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
+    display: block;
     width: 32px;
     height: 32px;
-    background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
-    border-radius: 8px;
-    font-size: 16px;
-    font-weight: 800;
-    color: #fff;
+    flex-shrink: 0;
   }
 }
 

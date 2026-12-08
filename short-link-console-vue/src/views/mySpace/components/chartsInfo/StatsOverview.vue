@@ -87,7 +87,7 @@ defineProps({
 
 .overview-label {
   font-size: 12px;
-  color: #86909c;
+  color: #6b7280;
 }
 
 .overview-value {

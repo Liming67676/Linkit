@@ -3,7 +3,7 @@
     v-loading="loading"
     :data="data"
     height="calc(100vh - 280px)"
-    style="width: 100%"
+    style="width: 100%; max-width: 2000px"
     :header-cell-style="{ background: '#fafbfc', color: '#606266', fontWeight: 600 }"
     :default-sort="{ prop: 'createTime', order: 'descending' }"
     :row-key="rowKey"
@@ -13,14 +13,14 @@
     <template #empty>
       <div class="empty-state">
         <Link class="el-icon empty-icon" />
-        <span>暂无链接</span>
+        <span>{{ isRecycleBin ? '回收站暂无短链接' : '暂无链接' }}</span>
       </div>
     </template>
-    <el-table-column type="selection" width="40" />
+    <el-table-column type="selection" width="44" />
     <el-table-column
       prop="createTime"
       label="短链接信息"
-      min-width="240"
+      min-width="280"
       :sortable="isRecycleBin ? false : 'custom'"
       :sort-orders="['descending', 'ascending']"
     >
@@ -56,7 +56,7 @@
         </div>
       </template>
     </el-table-column>
-    <el-table-column label="短链接网址" min-width="280">
+    <el-table-column label="短链接网址" min-width="300">
       <template #default="scope">
         <div class="url-cell">
           <div class="url-top">
@@ -82,7 +82,7 @@
         </div>
       </template>
     </el-table-column>
-    <el-table-column label="操作" width="176" fixed="right">
+    <el-table-column label="操作" width="170" fixed="right">
       <template #default="scope">
         <div class="action-cell">
           <el-tooltip content="查看二维码" placement="top">
@@ -112,7 +112,7 @@
         </div>
       </template>
     </el-table-column>
-    <el-table-column label="访问次数" width="112" align="center">
+    <el-table-column label="访问次数" min-width="120" align="center">
       <template #header>
         <el-dropdown v-if="!isRecycleBin">
           <span class="column-header">
@@ -139,7 +139,7 @@
         </div>
       </template>
     </el-table-column>
-    <el-table-column label="访问人数" width="112" align="center">
+    <el-table-column label="访问人数" min-width="120" align="center">
       <template #header>
         <el-dropdown v-if="!isRecycleBin">
           <span class="column-header">
@@ -166,7 +166,7 @@
         </div>
       </template>
     </el-table-column>
-    <el-table-column label="IP数" width="112" align="center">
+    <el-table-column label="IP数" min-width="120" align="center">
       <template #header>
         <el-dropdown v-if="!isRecycleBin">
           <span class="column-header">
@@ -289,7 +289,7 @@ const handleSortChange = ({ prop, order }) => {
 $primary: #3464e0;
 $text-primary: #1d2129;
 $text-secondary: #4e5969;
-$text-muted: #86909c;
+$text-muted: #6b7280;
 $border-color: #e5e6eb;
 $card-bg: #ffffff;
 
@@ -297,10 +297,21 @@ $card-bg: #ffffff;
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  height: 23px;
+  line-height: 23px;
   cursor: pointer;
   font-size: 13px;
   color: $text-secondary;
   user-select: none;
+
+  &:hover {
+    color: $primary;
+  }
+
+  &:focus,
+  &:focus-visible {
+    outline: none;
+  }
 }
 
 .link-info-cell {
@@ -398,7 +409,8 @@ $card-bg: #ffffff;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    max-width: 280px;
+    width: 100%;
+    max-width: 100%;
     padding-left: 24px;
   }
 }
@@ -470,13 +482,16 @@ $card-bg: #ffffff;
 .stat-cell {
   display: flex;
   flex-direction: column;
+  align-items: center;
   gap: 4px;
 
   .stat-row {
     display: flex;
     align-items: center;
-    justify-content: center;
+    justify-content: space-between;
     gap: 8px;
+    width: 100%;
+    max-width: 104px;
 
     .stat-label {
       font-size: 12px;
@@ -488,6 +503,7 @@ $card-bg: #ffffff;
       font-weight: 600;
       color: $text-primary;
       font-variant-numeric: tabular-nums;
+      text-align: right;
     }
   }
 }
@@ -500,6 +516,8 @@ $card-bg: #ffffff;
   border-top: 1px solid $border-color;
   flex-shrink: 0;
   background: $card-bg;
+  max-width: 2000px;
+  width: 100%;
 
   :deep(.el-pagination) {
     font-weight: 400;
@@ -543,7 +561,7 @@ $card-bg: #ffffff;
 
   .empty-icon {
     font-size: 56px;
-    opacity: 0.25;
+    opacity: 0.45;
   }
 
   span {
@@ -552,8 +570,17 @@ $card-bg: #ffffff;
   }
 }
 
-:deep(.el-table) {
+.el-table {
   --el-table-border-color: #{$border-color};
+  flex: 1 1 0;
+  min-height: 0;
+  height: auto !important;
+  max-width: 2000px;
+  width: 100%;
+}
+
+:deep(.el-table__inner-wrapper) {
+  height: 100% !important;
 }
 
 :deep(.el-table__body-wrapper::-webkit-scrollbar) {

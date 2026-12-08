@@ -1,5 +1,5 @@
 <template>
-  <div class="options-box">
+  <div class="options-box" :class="{ 'is-open': open }">
     <div class="option-title">
       <div class="title-left">
         <FolderOpened class="el-icon title-icon" />
@@ -95,6 +95,10 @@ defineProps({
   userInitial: {
     type: String,
     default: 'U'
+  },
+  open: {
+    type: Boolean,
+    default: false
   }
 })
 
@@ -132,7 +136,7 @@ $primary-bg: #eef1fb;
 $sidebar-bg: #ffffff;
 $text-primary: #1d2129;
 $text-secondary: #4e5969;
-$text-muted: #86909c;
+$text-muted: #6b7280;
 $border-color: #e5e6eb;
 
 .options-box {
@@ -451,6 +455,24 @@ $border-color: #e5e6eb;
         }
       }
     }
+  }
+}
+
+/* 窄屏：侧栏改为可收起的抽屉，由父级 open 控制 */
+@media (max-width: 1024px) {
+  .options-box {
+    position: fixed;
+    top: 56px;
+    left: 0;
+    height: calc(100vh - 56px);
+    z-index: 1600;
+    transform: translateX(-100%);
+    transition: transform 0.28s ease;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
+  }
+
+  .options-box.is-open {
+    transform: translateX(0);
   }
 }
 </style>

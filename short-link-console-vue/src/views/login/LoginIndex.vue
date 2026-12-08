@@ -86,7 +86,7 @@
           </div>
           <h3 class="brand-title">SaaS 短链接平台</h3>
           <p class="brand-desc">
-            {{ isLogin ? '还没有账号？注册即可开始创建您的短链接' : '已有账号？返回登录' }}
+            {{ isLogin ? '还没有账号？注册即可创建短链接' : '已有账号？返回登录' }}
           </p>
           <el-button class="switch-btn" @click="changeLogin">
             {{ isLogin ? '去注册' : '去登录' }}
@@ -363,7 +363,7 @@ onMounted(() => {
 
 .form-subtitle {
   font-size: 14px;
-  color: #86909c;
+  color: #6b7280;
   margin: 0;
 }
 
@@ -442,7 +442,7 @@ onMounted(() => {
 
   .remember-checkbox {
     font-size: 13px;
-    color: #86909c;
+    color: #6b7280;
   }
 }
 
@@ -515,6 +515,57 @@ onMounted(() => {
   &:hover {
     background: rgba(255, 255, 255, 0.9);
     color: #2d4a7a;
+  }
+}
+
+/* 窄屏：品牌区与表单上下堆叠、卡片自适应宽度，避免固定 780px 被裁切 */
+@media (max-width: 900px) {
+  .login-page {
+    height: auto;
+    min-height: 100vh;
+    overflow-y: auto;
+    padding: 32px 20px;
+    box-sizing: border-box;
+  }
+
+  .login-card {
+    width: 100%;
+    max-width: 440px;
+    height: auto;
+    flex-direction: column;
+  }
+
+  .form-panel {
+    flex: none;
+    padding: 32px 28px 24px;
+  }
+
+  .form-switcher {
+    flex: none;
+    margin-top: 4px;
+  }
+
+  .brand-panel {
+    width: 100%;
+    padding: 28px 24px 32px;
+  }
+}
+
+@media (max-width: 480px) {
+  .login-page {
+    padding: 16px 12px;
+  }
+
+  .form-panel {
+    padding: 26px 20px 20px;
+  }
+
+  .form-title {
+    font-size: 22px;
+  }
+
+  .brand-panel {
+    padding: 24px 18px 28px;
   }
 }
 </style>

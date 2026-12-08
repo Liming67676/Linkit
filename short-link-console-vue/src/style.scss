@@ -5,7 +5,20 @@
   -webkit-font-smoothing:antialiased;
 }
 :root{
-  --el-color-primary:#2C85EC;
+  --el-color-primary:#3464e0;
+  --el-color-primary-light-3:#5c82e8;
+  --el-color-primary-light-5:#8aa4ef;
+  --el-color-primary-light-7:#b8c8f5;
+  --el-color-primary-light-8:#cdd8f8;
+  --el-color-primary-light-9:#eef1fb;
+  --el-color-primary-dark-2:#2a50b3;
+}
+
+/* 提升占位符可读性：Element 默认 #a8abb2 对比度偏低 */
+.el-input__inner::placeholder,
+.el-textarea__inner::placeholder {
+  color: #6b7280;
+  opacity: 1;
 }
 html {
   -ms-text-size-adjust: 100%;
@@ -17,7 +30,7 @@ html {
 body {
   margin: 0;
   font-size: 14px;
-  font-family: "Helvetica Neue", Helvetica, STHeiTi, Arial, sans-serif;
+  font-family: "Helvetica Neue", Helvetica, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", Arial, sans-serif;
   line-height: 1.5;
   color: #333;
   background-color: #fff;

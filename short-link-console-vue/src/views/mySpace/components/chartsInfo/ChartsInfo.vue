@@ -71,7 +71,7 @@
         </el-tabs>
         <SingleMonthRangePicker v-model="dateValue" />
         <el-tooltip placement="top" content="新老访客、IP TOP、访问记录等明细数据仅支持查询最近30天">
-          <span style="margin-left: 8px; color: #86909c; font-size: 12px; cursor: help">明细仅支持近30天</span>
+          <span style="margin-left: 8px; color: #6b7280; font-size: 12px; cursor: help">明细仅支持近30天</span>
         </el-tooltip>
       </div>
 
@@ -474,7 +474,7 @@ const exportImage = async () => {
     if (!props.isGroup && props.originUrl) {
       const originEl = document.createElement('div')
       originEl.style.cssText =
-        'font-size:12px;color:#86909c;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:800px;'
+        'font-size:12px;color:#6b7280;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:800px;'
       originEl.textContent = props.originUrl
       headerEl.appendChild(originEl)
     }
@@ -574,7 +574,7 @@ const refreshData = () => {
 
 .stats-origin-url {
   font-size: 12px;
-  color: #86909c;
+  color: #6b7280;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -612,14 +612,14 @@ const refreshData = () => {
 }
 
 .stats-group-nums {
-  color: #86909c;
+  color: #6b7280;
   font-size: 13px;
   flex-shrink: 0;
 }
 
 .stats-close-btn {
   font-size: 20px;
-  color: #86909c;
+  color: #6b7280;
   flex-shrink: 0;
 }
 

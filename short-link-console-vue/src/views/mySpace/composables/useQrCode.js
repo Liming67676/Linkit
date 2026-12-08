@@ -5,6 +5,7 @@ export function useQrCode({ api, normalizeUrl }) {
   const qrCodeDrawer = ref(false)
   const qrCodeOssUrl = ref('')
   const qrCodeLoading = ref(false)
+  const qrTarget = ref(null)
   let qrCodeObjectUrl = ''
 
   const releaseQrCodeObjectUrl = () => {
@@ -16,6 +17,7 @@ export function useQrCode({ api, normalizeUrl }) {
   const closeQrCode = () => {
     qrCodeDrawer.value = false
     qrCodeOssUrl.value = ''
+    qrTarget.value = null
     releaseQrCodeObjectUrl()
   }
 
@@ -23,6 +25,10 @@ export function useQrCode({ api, normalizeUrl }) {
     qrCodeLoading.value = true
     releaseQrCodeObjectUrl()
     qrCodeOssUrl.value = ''
+    qrTarget.value = {
+      describe: row?.describe || '',
+      fullShortUrl: normalizeUrl(row?.fullShortUrl)
+    }
     qrCodeDrawer.value = true
     try {
       const url = normalizeUrl(row.fullShortUrl)
@@ -59,6 +65,7 @@ export function useQrCode({ api, normalizeUrl }) {
     qrCodeDrawer,
     qrCodeOssUrl,
     qrCodeLoading,
+    qrTarget,
     showQrCode,
     closeQrCode,
     downloadQrCode

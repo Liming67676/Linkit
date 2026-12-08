@@ -49,13 +49,15 @@ $primary: #3464e0;
 $card-bg: #ffffff;
 $text-primary: #1d2129;
 $text-secondary: #4e5969;
-$text-muted: #86909c;
+$text-muted: #6b7280;
 $border-color: #e5e6eb;
 
 .toolbar {
   padding: 20px 24px;
   border-bottom: 1px solid $border-color;
   background: $card-bg;
+  max-width: 2000px;
+  width: 100%;
 
   .toolbar-left {
     display: flex;
@@ -148,6 +150,30 @@ $border-color: #e5e6eb;
     font-size: 13px;
     color: $text-muted;
     margin-left: 4px;
+  }
+}
+
+@media (max-width: 600px) {
+  .toolbar {
+    padding: 12px;
+
+    .toolbar-left {
+      gap: 10px;
+    }
+
+    .quick-url-bar {
+      flex: 1 1 100%;
+      min-width: 0;
+
+      .el-button {
+        padding: 0 16px;
+      }
+    }
+  }
+
+  .btn-secondary {
+    width: 100%;
+    justify-content: center;
   }
 }
 </style>

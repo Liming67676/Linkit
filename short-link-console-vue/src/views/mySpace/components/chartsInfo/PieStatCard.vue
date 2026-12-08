@@ -141,7 +141,7 @@ defineExpose({ render })
 }
 
 .legend-pct {
-  color: #86909c;
+  color: #6b7280;
   width: 38px;
   flex-shrink: 0;
   text-align: right;

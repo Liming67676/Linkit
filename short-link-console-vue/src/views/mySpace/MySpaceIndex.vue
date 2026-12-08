@@ -6,17 +6,26 @@
       :recycle-bin-nums="recycleBinNums"
       :user-name="userName"
       :user-initial="userInitial"
-      @select="changeSelectIndex"
+      :open="sidebarOpen"
+      @select="handleSelectGroup"
       @add-group="showAddGroup"
       @view-charts="chartsVisible"
       @group-action="({ cmd, item }) => handleGroupAction(cmd, item)"
-      @recycle="recycleBin"
-      @profile="showProfileDrawer"
+      @recycle="handleRecycle"
+      @profile="handleProfile"
       @logout="showLogoutDrawer"
       @sort="handleGroupSort"
     />
+    <div v-if="sidebarOpen" class="sidebar-mask" @click="sidebarOpen = false"></div>
     <!-- 主要数据展示区域 -->
     <div class="content-panel">
+      <div class="mobile-bar">
+        <button class="mobile-menu-btn" type="button" @click="sidebarOpen = true" aria-label="打开短链分组菜单">
+          <span class="mobile-menu-icon"></span>
+          短链分组
+        </button>
+        <span class="mobile-view-title">{{ isRecycleBin ? '回收站' : (editableTabs[selectedIndex]?.name || '我的空间') }}</span>
+      </div>
       <div class="table-card">
         <LinkToolbar
           :is-recycle-bin="isRecycleBin"
@@ -58,7 +67,7 @@
       v-model="isAddGroup"
       direction="rtl"
       size="420px"
-      :show-close="false"
+      :show-close="true"
       @close="isAddGroup = false"
     >
       <template #header>
@@ -83,7 +92,7 @@
       v-model="isEditGroup"
       direction="rtl"
       size="420px"
-      :show-close="false"
+      :show-close="true"
       @close="isEditGroup = false"
     >
       <template #header>
@@ -108,7 +117,7 @@
       v-model="groupDeleteDrawer"
       direction="rtl"
       size="420px"
-      :show-close="false"
+      :show-close="true"
       @close="closeGroupDeleteDrawer"
     >
       <template #header>
@@ -121,7 +130,7 @@
           <p style="font-size: 15px; color: #1d2129; margin-bottom: 8px;">
             确定删除「{{ groupDeleteTarget?.name }}」分组？
           </p>
-          <p v-if="groupDeleteCheckLoading" style="font-size: 13px; color: #86909c; line-height: 1.6;">
+          <p v-if="groupDeleteCheckLoading" style="font-size: 13px; color: #6b7280; line-height: 1.6;">
             正在校验分组内短链接数量...
           </p>
           <p v-else-if="groupDeleteCheckFailed" style="font-size: 13px; color: #f56c6c; line-height: 1.6;">
@@ -130,7 +139,7 @@
           <p v-else-if="groupDeleteHasLinks" style="font-size: 13px; color: #f56c6c; line-height: 1.6;">
             当前分组下还有 {{ groupDeleteTarget?.shortLinkCount ?? 0 }} 条短链接，不能删除。请先删除或移动短链接后再操作。
           </p>
-          <p v-else style="font-size: 13px; color: #86909c; line-height: 1.6;">
+          <p v-else style="font-size: 13px; color: #6b7280; line-height: 1.6;">
             删除后该分组不可恢复。请确认分组内没有需要保留的短链接。
           </p>
         </div>
@@ -154,7 +163,7 @@
       direction="rtl"
       size="520px"
       :close-on-click-modal="true"
-      :show-close="false"
+      :show-close="true"
       @close="onAddLinkDrawerClose"
     >
       <template #header>
@@ -174,7 +183,7 @@
       direction="rtl"
       size="520px"
       :close-on-click-modal="true"
-      :show-close="false"
+      :show-close="true"
       @close="onBatchLinkCancel"
     >
       <template #header>
@@ -193,7 +202,7 @@
       title="编辑短链"
       direction="rtl"
       size="520px"
-      :show-close="false"
+      :show-close="true"
       @close="isEditLink = false"
     >
       <template #header>
@@ -211,7 +220,7 @@
       v-model="qrCodeDrawer"
       direction="rtl"
       size="420px"
-      :show-close="false"
+      :show-close="true"
       @close="closeQrCode"
     >
       <template #header>
@@ -220,9 +229,13 @@
         </div>
       </template>
       <div class="drawer-step2" style="display: flex; flex-direction: column; align-items: center; gap: 24px; padding-top: 40px;">
-        <div v-if="qrCodeLoading" style="padding: 60px 0; color: #86909c;">正在生成二维码...</div>
+        <div v-if="qrTarget" class="qr-target">
+          <div class="qr-target-title">{{ qrTarget.describe || '短链接' }}</div>
+          <div class="qr-target-url">{{ qrTarget.fullShortUrl }}</div>
+        </div>
+        <div v-if="qrCodeLoading" style="padding: 60px 0; color: #6b7280;">正在生成二维码...</div>
         <img v-else-if="qrCodeOssUrl" :src="qrCodeOssUrl" class="qr-code-img" alt="二维码" />
-        <div v-else style="padding: 60px 0; color: #86909c;">点击二维码图标生成</div>
+        <div v-else style="padding: 60px 0; color: #6b7280;">点击二维码图标生成</div>
         <el-button type="primary" @click="downloadQrCode" :disabled="!qrCodeOssUrl">下载二维码</el-button>
       </div>
     </el-drawer>
@@ -231,7 +244,7 @@
       v-model="deleteDrawer"
       direction="rtl"
       size="420px"
-      :show-close="false"
+      :show-close="true"
       @close="deleteDrawer = false"
     >
       <template #header>
@@ -244,7 +257,7 @@
           <p style="font-size: 15px; color: #1d2129; margin-bottom: 8px;">
             {{ deleteDrawerMode === 'recycle' ? '确定移入回收站？' : '确定彻底删除？' }}
           </p>
-          <p style="font-size: 13px; color: #86909c; line-height: 1.6;">
+          <p style="font-size: 13px; color: #6b7280; line-height: 1.6;">
             <template v-if="deleteDrawerMode === 'recycle'">
               移入回收站后，短链接将停止访问，但仍可在回收站中恢复。
             </template>
@@ -266,7 +279,7 @@
       v-model="profileDrawer"
       direction="rtl"
       size="420px"
-      :show-close="false"
+      :show-close="true"
       @close="profileDrawer = false"
     >
       <template #header>
@@ -308,7 +321,7 @@
               <Edit class="el-icon" /> 编辑个人信息
             </el-button>
           </div>
-          <div v-else style="text-align:center;padding:40px;color:#86909c">加载中...</div>
+          <div v-else style="text-align:center;padding:40px;color:#6b7280">加载中...</div>
         </div>
       </template>
 
@@ -338,7 +351,7 @@
                 <el-input
                   v-model="editProfileForm.password"
                   type="password"
-                  placeholder="如需修改密码，请输入至少8位且包含大小写字母、数字和特殊符号的新密码"
+                  placeholder="如需修改密码，请输入新密码"
                   show-password
                 />
                 <div class="field-tip">留空表示不修改密码；新密码至少8位，并同时包含大写字母、小写字母、数字和特殊符号。</div>
@@ -357,7 +370,7 @@
       v-model="logoutDrawer"
       direction="rtl"
       size="420px"
-      :show-close="false"
+      :show-close="true"
       @close="logoutDrawer = false"
     >
       <template #header>
@@ -370,7 +383,7 @@
           <UserFilled class="el-icon" />
         </div>
         <p style="font-size: 17px; font-weight: 600; color: #1d2129; margin: 16px 0 8px;">确认退出登录？</p>
-        <p style="font-size: 14px; color: #86909c; text-align: center; line-height: 1.6; max-width: 280px;">
+        <p style="font-size: 14px; color: #6b7280; text-align: center; line-height: 1.6; max-width: 280px;">
           退出后需要重新登录<br />你的数据安全由我们保障，期待你再次回来
         </p>
         <div style="display: flex; flex-direction: column; gap: 12px; width: 100%; margin-top: 32px;">
@@ -428,6 +441,7 @@ let selectedIndex = ref(0)
 const editableTabs = ref([])
 const userName = ref('')
 const userInitial = ref('')
+const sidebarOpen = ref(false)
 
 // 个人信息与退出登录抽屉
 const {
@@ -446,6 +460,20 @@ const {
   showLogoutDrawer,
   confirmLogout
 } = useAccountDrawer({ api: API })
+
+// 窄屏抽屉式侧栏的开关与联动
+const handleSelectGroup = (index) => {
+  changeSelectIndex(index)
+  sidebarOpen.value = false
+}
+const handleRecycle = () => {
+  recycleBin()
+  sidebarOpen.value = false
+}
+const handleProfile = () => {
+  showProfileDrawer()
+  sidebarOpen.value = false
+}
 
 const statsFormData = reactive({
   endDate: getTodayFormatDate(),
@@ -783,7 +811,7 @@ const queryRecycleBinPage = async () => {
   }
 }
 const recycleBin = () => {
-  // 记住分组视图的分页条数，切回来时还原（回收站固定用 15）
+  // 记住分组视图的分页条数，切回来时还原（回收站沿用默认每页条数）
   normalPageSize = pageParams.size
   tableData.value = []
   totalNums.value = 0
@@ -791,7 +819,7 @@ const recycleBin = () => {
   isRecycleBin.value = true
   selectedIndex.value = -1
   pageParams.current = 1
-  pageParams.size = 15
+  pageParams.size = DEFAULT_PAGE_SIZE
   pageParams.orderTag = null
   pageParams.orderType = null
   queryRecycleBinPage()
@@ -1028,6 +1056,7 @@ const {
   qrCodeDrawer,
   qrCodeOssUrl,
   qrCodeLoading,
+  qrTarget,
   showQrCode,
   closeQrCode,
   downloadQrCode
@@ -1103,7 +1132,7 @@ $content-bg: #f2f4f8;
 $card-bg: #ffffff;
 $text-primary: #1d2129;
 $text-secondary: #4e5969;
-$text-muted: #86909c;
+$text-muted: #6b7280;
 $border-color: #e5e6eb;
 $shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.06);
 $shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
@@ -1113,6 +1142,7 @@ $shadow-hover: 0 6px 20px rgba(0, 0, 0, 0.1);
 .content-panel {
   flex: 1;
   height: 100%;
+  min-width: 0;
   background: $content-bg;
   padding: 20px;
   overflow-y: auto;
@@ -1120,6 +1150,7 @@ $shadow-hover: 0 6px 20px rgba(0, 0, 0, 0.1);
 
 .table-card {
   height: 100%;
+  width: 100%;
   background: $card-bg;
   display: flex;
   flex-direction: column;
@@ -1127,6 +1158,40 @@ $shadow-hover: 0 6px 20px rgba(0, 0, 0, 0.1);
   border-radius: 14px;
   box-shadow: $shadow;
   overflow: hidden;
+}
+
+// 窄屏移动端工具条与遮罩（默认隐藏）
+.mobile-bar {
+  display: none;
+}
+
+.sidebar-mask {
+  display: none;
+}
+
+// 二维码抽屉里的目标短链信息
+.qr-target {
+  width: 100%;
+  text-align: center;
+  padding: 0 8px;
+
+  .qr-target-title {
+    font-size: 15px;
+    font-weight: 600;
+    color: $text-primary;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+
+  .qr-target-url {
+    margin-top: 4px;
+    font-size: 12px;
+    color: $text-muted;
+    word-break: break-all;
+  }
 }
 
 // 个人信息卡片
@@ -1179,7 +1244,7 @@ $shadow-hover: 0 6px 20px rgba(0, 0, 0, 0.1);
 
   .profile-label {
     font-size: 14px;
-    color: #86909c;
+    color: #6b7280;
   }
 
   .profile-value {
@@ -1284,7 +1349,7 @@ $shadow-hover: 0 6px 20px rgba(0, 0, 0, 0.1);
   display: block;
   font-size: 13px;
   font-weight: 500;
-  color: #86909c;
+  color: #6b7280;
   margin-bottom: 6px;
 }
 
@@ -1424,5 +1489,79 @@ $shadow-hover: 0 6px 20px rgba(0, 0, 0, 0.1);
   border-radius: 12px;
   box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
   object-fit: contain;
+}
+
+@media (max-width: 1024px) {
+  .content-panel {
+    padding: 12px;
+  }
+
+  .mobile-bar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 12px;
+    padding: 0 2px;
+  }
+
+  .mobile-menu-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 36px;
+    padding: 0 14px;
+    border: 1px solid $border-color;
+    border-radius: 10px;
+    background: #fff;
+    color: $text-primary;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+
+    &:hover {
+      border-color: $primary;
+      color: $primary;
+    }
+  }
+
+  .mobile-menu-icon {
+    width: 16px;
+    height: 12px;
+    position: relative;
+    display: inline-block;
+    border-top: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+
+    &::after {
+      content: '';
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 50%;
+      height: 2px;
+      margin-top: -1px;
+      background: currentColor;
+    }
+  }
+
+  .mobile-view-title {
+    font-size: 15px;
+    font-weight: 600;
+    color: $text-secondary;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .sidebar-mask {
+    display: block;
+    position: fixed;
+    top: 56px;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0, 0, 0, 0.35);
+    z-index: 1500;
+  }
 }
 </style>

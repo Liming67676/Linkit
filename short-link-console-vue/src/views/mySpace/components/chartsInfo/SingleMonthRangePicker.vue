@@ -240,7 +240,7 @@ const applyShortcut = (s) => {
   border-color: #3464e0;
 }
 .smrp-trigger-icon {
-  color: #86909c;
+  color: #6b7280;
   font-size: 14px;
 }
 .smrp-ph {
@@ -306,7 +306,7 @@ const applyShortcut = (s) => {
 .smrp-week span {
   text-align: center;
   font-size: 12px;
-  color: #86909c;
+  color: #6b7280;
   padding: 4px 0;
 }
 .smrp-grid {

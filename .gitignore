@@ -1,6 +1,7 @@
 # Deployment artifacts and private server assets
 ssh.txt
 **/ssh.txt
+.seed
 
 # Local quality reports
 CODE_QUALITY_FIX_REPORT.md

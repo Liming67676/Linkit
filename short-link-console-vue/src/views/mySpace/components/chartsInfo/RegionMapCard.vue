@@ -124,7 +124,7 @@ defineExpose({ render })
 }
 
 .kv-rank {
-  color: #86909c;
+  color: #6b7280;
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
@@ -151,7 +151,7 @@ defineExpose({ render })
 
 .kv-ratio,
 .kv-count {
-  color: #86909c;
+  color: #6b7280;
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
